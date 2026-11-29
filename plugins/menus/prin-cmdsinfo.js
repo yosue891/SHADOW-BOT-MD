@@ -18,11 +18,11 @@ const handler = async (m, { conn, text, command, usedPrefix, args }) => {
     switch (command) {
       case 'suggest':
       case 'sug': {
-        if (!text) return conn.sendMessage(m.chat, { text: '🎃 Por favor, escribe la sugerencia que deseas enviar al desarrollador.', ...rcanal }, { quoted: m });
-        if (text.length < 10) return conn.sendMessage(m.chat, { text: '🦇 La sugerencia debe contener al menos 10 caracteres.', ...rcanal }, { quoted: m });
+        if (!text) return conn.sendMessage(m.chat, { text: '🎄 Por favor, escribe la sugerencia que deseas enviar al desarrollador.', ...rcanal }, { quoted: m });
+        if (text.length < 10) return conn.sendMessage(m.chat, { text: '🎅 La sugerencia debe contener al menos 10 caracteres.', ...rcanal }, { quoted: m });
         await m.react('⏳');
 
-        const sug = `「🎃」SUGERENCIA ARCANO RECIBIDA 🦇
+        const sug = `「🎄」SUGERENCIA RECIBIDA 🎅
 
 🕯️ Usuario » *${nombre}*
 ✩ Tag » *${tag}*
@@ -32,18 +32,18 @@ const handler = async (m, { conn, text, command, usedPrefix, args }) => {
 ⚰️ InfoBot » *${botname} / ${vs}*`;
 
         await conn.sendMessage(`${suittag}@s.whatsapp.net`, { text: sug, mentions: [m.sender, ...usertag], ...rcanal }, { quoted: m });
-        await m.react('🎃');
-        await conn.sendMessage(m.chat, { text: '🎃 Tu mensaje ha sido enviado entre las sombras al desarrollador. Gracias por colaborar con Shadow Garden.', ...rcanal }, { quoted: m });
+        await m.react('🎄');
+        await conn.sendMessage(m.chat, { text: '🎄 Tu mensaje ha sido enviado al desarrollador. Gracias por colaborar con Shadow Garden.', ...rcanal }, { quoted: m });
         break;
       }
 
       case 'report':
       case 'reportar': {
-        if (!text) return conn.sendMessage(m.chat, { text: '🎃 Por favor, describe el error o fisura que deseas reportar.', ...rcanal }, { quoted: m });
-        if (text.length < 10) return conn.sendMessage(m.chat, { text: '🦇 El reporte debe contener al menos 10 caracteres.', ...rcanal }, { quoted: m });
+        if (!text) return conn.sendMessage(m.chat, { text: '🎄 Por favor, describe el error que deseas reportar.', ...rcanal }, { quoted: m });
+        if (text.length < 10) return conn.sendMessage(m.chat, { text: '🎅 El reporte debe contener al menos 10 caracteres.', ...rcanal }, { quoted: m });
         await m.react('⏳');
 
-        const rep = `「🎃」REPORTE DE FISURA RECIBIDO 🦇
+        const rep = `「🎄」REPORTE DE ERROR RECIBIDO 🎅
 
 🕯️ Usuario » *${nombre}*
 ✩ Tag » *${tag}*
@@ -53,18 +53,18 @@ const handler = async (m, { conn, text, command, usedPrefix, args }) => {
 ⚰️ InfoBot » *${botname} / ${vs}*`;
 
         await conn.sendMessage(`${suittag}@s.whatsapp.net`, { text: rep, mentions: [m.sender, ...usertag], ...rcanal }, { quoted: m });
-        await m.react('🎃');
-        await conn.sendMessage(m.chat, { text: '🎃 El reporte de la anomalía ha sido enviado a la corte de las sombras.', ...rcanal }, { quoted: m });
+        await m.react('🎄');
+        await conn.sendMessage(m.chat, { text: '🎄 El reporte de la anomalía ha sido enviado al equipo de desarrollo.', ...rcanal }, { quoted: m });
         break;
       }
 
       case 'invite': {
-        if (!text) return conn.sendMessage(m.chat, { text: '🎃 Debes enviar un enlace válido para convocar a Lord Shadow a tu aquelarre.', ...rcanal }, { quoted: m });
+        if (!text) return conn.sendMessage(m.chat, { text: '🎄 Debes enviar un enlace válido para invitar al bot a tu grupo.', ...rcanal }, { quoted: m });
         let [_, code] = text.match(linkRegex) || [];
-        if (!code) return conn.sendMessage(m.chat, { text: '🦇 El enlace de invitación no es válido.', ...rcanal }, { quoted: m });
+        if (!code) return conn.sendMessage(m.chat, { text: '🎅 El enlace de invitación no es válido.', ...rcanal }, { quoted: m });
         await m.react('⏳');
 
-        const invite = `「🎃」CONVOCATORIA RECIBIDA 🦇
+        const invite = `「🎄」INVITACIÓN RECIBIDA 🎅
 
 🕯️ Usuario » *${nombre}*
 ✩ Tag » *${tag}*
@@ -78,15 +78,15 @@ const handler = async (m, { conn, text, command, usedPrefix, args }) => {
         const destino = mainBotNumber === senderBotNumber ? `${suittag}@s.whatsapp.net` : `${senderBotNumber}@s.whatsapp.net`;
 
         await conn.sendMessage(destino, { text: invite, mentions: [m.sender, ...usertag], ...rcanal }, { quoted: m });
-        await m.react('🎃');
-        await conn.sendMessage(m.chat, { text: '🎃 El pergamino de invitación ha sido enviado con éxito.', ...rcanal }, { quoted: m });
+        await m.react('🎄');
+        await conn.sendMessage(m.chat, { text: '🎄 La invitación ha sido enviada con éxito.', ...rcanal }, { quoted: m });
         break;
       }
 
       case 'fixmsg':
       case 'ds': {
         if (global.conn.user.jid !== conn.user.jid)
-          return conn.sendMessage(m.chat, { text: '🎃 Este comando arcano solo puede ejecutarse desde el núcleo principal de la Sombra.', ...rcanal }, { quoted: m });
+          return conn.sendMessage(m.chat, { text: '🎄 Este comando solo puede ejecutarse desde el bot principal.', ...rcanal }, { quoted: m });
         await m.react('⏳');
 
         const chatIdList = m.isGroup ? [m.chat, m.sender] : [m.sender];
@@ -104,16 +104,16 @@ const handler = async (m, { conn, text, command, usedPrefix, args }) => {
           }
         }
 
-        await m.react(count === 0 ? '✖️' : '🎃');
+        await m.react(count === 0 ? '✖️' : '🎄');
         await conn.sendMessage(m.chat, { text: count === 0
-          ? '🦇 No se encontraron residuos de sesión relacionados con tu ID.'
-          : `🎃 Se purgaron *${count}* archivos residuales de la cripta correctamente.`, ...rcanal }, { quoted: m });
+          ? '🎅 No se encontraron archivos temporales relacionados con tu ID.'
+          : `🎄 Se purgaron *${count}* archivos temporales correctamente.`, ...rcanal }, { quoted: m });
         break;
       }
     }
   } catch (err) {
     await m.react('✖️');
-    await conn.sendMessage(m.chat, { text: `⚠︎ Ocurrió una perturbación en el abismo.\n> Usa *${usedPrefix}report* para notificar a la corte.\n\n🦇 Detalles: ${err.message}`, ...rcanal }, { quoted: m });
+    await conn.sendMessage(m.chat, { text: `⚠︎ Ocurrió un error.\n> Usa *${usedPrefix}report* para notificarlo.\n\n❄️ Detalles: ${err.message}`, ...rcanal }, { quoted: m });
   }
 };
 

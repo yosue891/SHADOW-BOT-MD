@@ -41,13 +41,13 @@ const handler = async (m, { conn, text }) => {
     }
   }
 
-  await m.react('🎃')
+  await m.react('🎄')
 
   await conn.sendMessage(
     m.chat,
     {
       text:
-        `🎃 *Discípulo de las Sombras • Halloween* 🦇\n` +
+        `🎄 *Shadow Garden • Modo Navideño* 🎅\n` +
         `Has entrado en trance sombrío (AFK).\n` +
         `○ Motivo » *${text || 'sin especificar'}* 🕯️`
     },

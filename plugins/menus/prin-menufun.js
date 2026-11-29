@@ -16,10 +16,10 @@ let handler = async (m, { conn, usedPrefix }) => {
     let muptime = clockString(process.uptime() * 1000)
 
     let infoUser = `
-🎃 ʜᴏʟᴀ, ${nombre} 🦇
-*« Las sombras del aquelarre te dan la bienvenida... »* 🕯️
+🎄 ʜᴏʟᴀ, ${nombre} 🎅
+*« La magia de Shadow Garden te desea Feliz Navidad... »* ❄️
 
-*乂 🎃 ɪɴꜰᴏ ᴅᴇʟ ᴄᴏɴᴛʀᴀᴛɪꜱᴛᴀ 🦇*
+*乂 🎄 ɪɴꜰᴏ ᴅᴇʟ ᴜꜱᴜᴀʀɪᴏ 🎅*
 ┌  ◦ ᴇꜱᴛᴀᴅᴏ: ᴜꜱᴜᴀʀɪᴏ 🕯️
 └  ◦ ʟíᴍɪᴛᴇ: ${limite} 🩸
 
@@ -31,35 +31,35 @@ let handler = async (m, { conn, usedPrefix }) => {
 `.trim()
 
     let comandosOwner = `
-*╭──* 🎃 \`JUEGOS DE ULTRATUMBA\` *🦇*
-*│ 🕸️*  .morder @tag
-*│ 🕸️*  .8ball <pregunta>
-*│ 🕸️*  .afk [razón]
-*│ 🕸️*  .gay <@tag>
-*│ 🕸️*  .lesbiana <@tag>
-*│ 🕸️*  .pajero <@tag>
-*│ 🕸️*  .pajera <@tag>
-*│ 🕸️*  .puto <@tag>
-*│ 🕸️*  .puta <@tag>
-*│ 🕸️*  .manco <@tag>
-*│ 🕸️*  .manca <@tag>
-*│ 🕸️*  .rata <@tag>
-*│ 🕸️*  .prostituta <@tag>
-*│ 🕸️*  .prostituto <@tag>
-*│ 🕸️*  .confesar <número mensaje>
-*│ 🕸️*  .consejo
-*│ 🕸️*  .esclavizar
-*│ 🕸️*  .liberar
-*│ 🕸️*  .esclavos
-*│ 🕸️*  .formarpareja
-*│ 🕸️*  .formarpareja5
-*│ 🕸️*  .meme
-*│ 🕸️*  .nombreshadow *<texto>*
-*│ 🕸️*  .pedido <mensaje>|<cantidad>
-*│ 🕸️*  .piropo
-*│ 🕸️*  .shadowbug
-*│ 🕸️*  .top *<texto>*
-*│ 🕸️*  .formartrio @usuario1 @usuario2
+*╭──* 🎄 \`JUEGOS NAVIDEÑOS\` *🎅*
+*│ ❄️*  .morder @tag
+*│ ❄️*  .8ball <pregunta>
+*│ ❄️*  .afk [razón]
+*│ ❄️*  .gay <@tag>
+*│ ❄️*  .lesbiana <@tag>
+*│ ❄️*  .pajero <@tag>
+*│ ❄️*  .pajera <@tag>
+*│ ❄️*  .puto <@tag>
+*│ ❄️*  .puta <@tag>
+*│ ❄️*  .manco <@tag>
+*│ ❄️*  .manca <@tag>
+*│ ❄️*  .rata <@tag>
+*│ ❄️*  .prostituta <@tag>
+*│ ❄️*  .prostituto <@tag>
+*│ ❄️*  .confesar <número mensaje>
+*│ ❄️*  .consejo
+*│ ❄️*  .esclavizar
+*│ ❄️*  .liberar
+*│ ❄️*  .esclavos
+*│ ❄️*  .formarpareja
+*│ ❄️*  .formarpareja5
+*│ ❄️*  .meme
+*│ ❄️*  .nombreshadow *<texto>*
+*│ ❄️*  .pedido <mensaje>|<cantidad>
+*│ ❄️*  .piropo
+*│ ❄️*  .shadowbug
+*│ ❄️*  .top *<texto>*
+*│ ❄️*  .formartrio @usuario1 @usuario2
 *╰─────────────╯*`.trim()
 
     let finalMenu = infoUser + '\n\n' + comandosOwner
@@ -71,7 +71,7 @@ let handler = async (m, { conn, usedPrefix }) => {
       message: { contactMessage: { displayName: "SHADOW-BOT-MD", vcard: vcard } } 
     }
 
-    await m.react('🎃')
+    await m.react('🎄')
 
     let media
     try {
@@ -88,7 +88,7 @@ let handler = async (m, { conn, usedPrefix }) => {
         message: {
           interactiveMessage: {
             body: { text: finalMenu },
-            footer: { text: "🎃 " + botname + " 🦇" },
+            footer: { text: "🎄 " + botname + " 🎅" },
             header: media ? {
               hasMediaAttachment: true,
               videoMessage: media.videoMessage
@@ -98,21 +98,21 @@ let handler = async (m, { conn, usedPrefix }) => {
                 {
                   name: "cta_url",
                   buttonParamsJson: JSON.stringify({
-                    display_text: "🎃 Canal Oficial 🦇",
+                    display_text: "🎄 Canal Oficial 🎅",
                     url: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O"
                   })
                 },
                 {
                   name: "quick_reply",
                   buttonParamsJson: JSON.stringify({
-                    display_text: "💻 Code 🎃",
+                    display_text: "💻 Code 🎄",
                     id: `${usedPrefix}code`
                   })
                 },
                 {
                   name: "quick_reply",
                   buttonParamsJson: JSON.stringify({
-                    display_text: "🦇 Ping ⚡",
+                    display_text: "❄️ Ping ⚡",
                     id: `${usedPrefix}ping`
                   })
                 },
@@ -126,7 +126,7 @@ let handler = async (m, { conn, usedPrefix }) => {
                 {
                   name: "quick_reply",
                   buttonParamsJson: JSON.stringify({
-                    display_text: "👑 Lord Shadow 🦇",
+                    display_text: "👑 Lord Shadow 🎅",
                     id: `${usedPrefix}owner`
                   })
                 }

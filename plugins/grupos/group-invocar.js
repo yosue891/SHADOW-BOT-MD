@@ -5,11 +5,11 @@ let handler = async (m, { conn, text }) => {
     const chatId = m.chat
     const isGroup = chatId.endsWith('@g.us')
 
-    await conn.sendMessage(chatId, { react: { text: '🎃', key: m.key } })
+    await conn.sendMessage(chatId, { react: { text: '🎄', key: m.key } })
 
     if (!isGroup) {
       await conn.sendMessage(chatId, {
-        text: `🎃🦇 Este ritual solo puede ejecutarse dentro de un aquelarre (grupo).`,
+        text: `🎄❄️ Este comando solo puede ejecutarse dentro de un grupo navideño.`,
         quoted: m
       })
       return
@@ -23,20 +23,20 @@ let handler = async (m, { conn, text }) => {
 
     let caption = 
 `┏━━━━━━━━━━━━━━━━━━━┓
-🎃 Invocación del Aquelarre 🦇
+🎄 Convocatoria Navideña 🎅
 ┗━━━━━━━━━━━━━━━━━━━┛
 
-🕯️ Aquelarre: *${metadata.subject}*
-👻 Almas: *${participants.length}*`
+❄️ Grupo: *${metadata.subject}*
+✨ Miembros: *${participants.length}*`
 
-    if (extraMsg) caption += `\n🕸️ Mensaje: *${extraMsg}*`
+    if (extraMsg) caption += `\n🎁 Mensaje: *${extraMsg}*`
 
-    caption += `\n\n⚰️ Convocatoria de Sombras:\n`
+    caption += `\n\n❄️ Llamado Navideño de Sombras:\n`
     caption += participants.map(p => `» @${p.id.split('@')[0]}`).join('\n')
 
     const vs = "^1.3.2"
-    caption += `\n\n🎃 Versión: *${vs}*`
-    caption += `\n『🎃』 En la noche de Halloween, todos responden a la llamada de Lord Shadow. 🦇`
+    caption += `\n\n🎄 Versión: *${vs}*`
+    caption += `\n『🎅』 En esta mágica Navidad, todos responden al llamado de Lord Shadow. 🎄`
 
     await conn.sendMessage(chatId, {
       image: { url: 'https://raw.githubusercontent.com/Andresv27728/dtbs/main/shadow.jpg' },
@@ -46,7 +46,7 @@ let handler = async (m, { conn, text }) => {
         forwardedNewsletterMessageInfo: {
           newsletterJid: "120363403739366547@newsletter",
           serverMessageId: '',
-          newsletterName: '🎃 SHADOW GARDEN • HALLOWEEN 🦇'
+          newsletterName: '🎄 SHADOW GARDEN • NAVIDAD 🎅'
         },
         forwardingScore: 9999999,
         isForwarded: true,

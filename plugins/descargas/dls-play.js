@@ -131,9 +131,9 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
 
     if (!query) {
       return m.reply(
-        `🎃🦇 *ᴘʟᴀʏ — SHADOW GARDEN • HALLOWEEN* 🦇🎃\n\n` +
+        `🎄❄️ *ᴘʟᴀʏ — SHADOW GARDEN • NAVIDAD* ❄️🎄\n\n` +
         `> Ingresa el título de una canción o un enlace de YouTube para descargar.\n\n` +
-        `*Ejemplos de invocación:*\n` +
+        `*Ejemplos de búsqueda:*\n` +
         `• *${usedPrefix}play* Ghostbusters _(descarga audio MP3)_\n` +
         `• *${usedPrefix}play2* Ghostbusters _(descarga video MP4)_\n` +
         `• *${usedPrefix}play* https://youtu.be/xxxx\n` +
@@ -235,7 +235,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     const url = video.url
     const thumbnailUrl = video.thumbnail
 
-    let info = `🎃 *SHADOW GARDEN • ${format === "video" ? "VIDEO (MP4)" : "AUDIO (MP3)"}* 🦇\n\n`
+    let info = `🎄 *SHADOW GARDEN • ${format === "video" ? "VIDEO (MP4)" : "AUDIO (MP3)"}* 🎅\n\n`
     info += `📌 *Título:* ${title}\n`
     info += `👤 *Canal:* ${authorName}\n`
     info += `⏱️ *Duración:* ${duration}\n`
@@ -264,7 +264,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
           {
             image: jpegThumbnail,
             caption: info,
-            footer: "🎃 SHADOW GARDEN • HALLOWEEN 🦇"
+            footer: "🎄 SHADOW GARDEN • NAVIDAD 🎅"
           },
           { quoted: m }
         )

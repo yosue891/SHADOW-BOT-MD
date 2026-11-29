@@ -146,7 +146,7 @@ async function addExif(webpBuffer, packname, author) {
 				'sticker-pack-id': stickerPackId,
 				'sticker-pack-name': packName,
 				'sticker-pack-publisher': authorName,
-				'emojis': ['🔊', '🎃']
+				'emojis': ['🔊', '🎄']
 			}
 			const exifAttr = Buffer.from([
 				0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
@@ -168,7 +168,7 @@ async function addExif(webpBuffer, packname, author) {
 			'sticker-pack-id': stickerPackId,
 			'sticker-pack-name': packName,
 			'sticker-pack-publisher': authorName,
-			'emojis': ['🔊', '🎃']
+			'emojis': ['🔊', '🎄']
 		}
 		const exifAttr = Buffer.from([
 			0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
@@ -650,7 +650,7 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
 
 	if (opt === 'list' || opt === 'help' || opt === 'estilos') {
 		const listText =
-			'🎃🦇 _Lista de estilos y ángulos para AudioSticker_ (*stickeraudio* <estilo>)\n\n' +
+			'🎄❄️ _Lista de estilos y ángulos para AudioSticker_ (*stickeraudio* <estilo>)\n\n' +
 			Object.keys(styles).map(k => `• *${usedPrefix + command} ${k}* — ${styles[k]}`).join('\n') +
 			`\n\n• *${usedPrefix + command} list*`
 		return conn.sendMessage(idChat, { text: listText }, { quoted: m })
@@ -659,7 +659,7 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
 	if (opt === 'cancelar' || opt === 'cancel') {
 		if (SESIONES.has(claveSesion)) {
 			SESIONES.delete(claveSesion)
-			return m.reply('🎃❌ _Sesión de AudioSticker cancelada con éxito._')
+			return m.reply('🎄❌ _Sesión de AudioSticker cancelada con éxito._')
 		}
 
 		return m.reply('ℹ️ No tienes ninguna sesión de AudioSticker activa.')
@@ -758,7 +758,7 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
 			})
 
 			return m.reply(
-				'🎃🦇 *[ SHADOW GARDEN • STICKER CON AUDIO ]* 🦇🎃\n\n' +
+				'🎄❄️ *[ SHADOW GARDEN • STICKER CON AUDIO ]* ❄️🎄\n\n' +
 				'✅ *Paso 1 completado:* Guardé tu *Sticker* con el sello de *' + packName + '*.\n\n' +
 				'👉 Ahora responde al *Audio / Nota de voz* usando el comando:\n' +
 				`*${usedPrefix + command}*\n\n` +
@@ -781,7 +781,7 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
 			})
 
 			return m.reply(
-				'🎃🦇 *[ SHADOW GARDEN • STICKER CON AUDIO ]* 🦇🎃\n\n' +
+				'🎄❄️ *[ SHADOW GARDEN • STICKER CON AUDIO ]* ❄️🎄\n\n' +
 				'✅ *Paso 1 completado:* Guardé tu *Audio*.\n\n' +
 				'👉 Ahora responde al *Sticker* o imagen usando el comando:\n' +
 				`*${usedPrefix + command}*\n\n` +
@@ -790,7 +790,7 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
 		}
 
 		return m.reply(
-			'🎃🦇 *[ SHADOW GARDEN • STICKER CON AUDIO ]* 🦇🎃\n\n' +
+			'🎄❄️ *[ SHADOW GARDEN • STICKER CON AUDIO ]* ❄️🎄\n\n' +
 			'Forja sellos sombríos con audio integrado de WhatsApp manteniendo proporciones, tamaños y ángulos de *.s*.\n\n' +
 			'*¿Cómo usarlo?*\n' +
 			'📹 *1. Modo directo (1 paso):*\n' +

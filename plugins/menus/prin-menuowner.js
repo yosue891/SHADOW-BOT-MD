@@ -16,10 +16,10 @@ let handler = async (m, { conn, usedPrefix }) => {
     let muptime = clockString(process.uptime() * 1000)
 
     let infoUser = `
-🎃 ʜᴏʟᴀ, ${nombre} 🦇
-*« Las sombras del aquelarre te dan la bienvenida... »* 🕯️
+🎄 ʜᴏʟᴀ, ${nombre} 🎅
+*« La magia de Shadow Garden te desea Feliz Navidad... »* ❄️
 
-*乂 🎃 ɪɴꜰᴏ ᴅᴇʟ ᴄᴏɴᴛʀᴀᴛɪꜱᴛᴀ 🦇*
+*乂 🎄 ɪɴꜰᴏ ᴅᴇʟ ᴜꜱᴜᴀʀɪᴏ 🎅*
 ┌  ◦ ᴇꜱᴛᴀᴅᴏ: ᴜꜱᴜᴀʀɪᴏ 🕯️
 └  ◦ ʟíᴍɪᴛᴇ: ${limite} 🩸
 
@@ -31,33 +31,33 @@ let handler = async (m, { conn, usedPrefix }) => {
 `.trim()
 
     let comandosOwner = `
-*╭──* 🎃 \`MAESTRO DE LA NOCHE ETERNA\` *🦇*
-*│ 🕸️* .limpiar
-*│ 🕸️* .addowner <numero/@tag/responde>
-*│ 🕸️* .banuser <@tag>
-*│ 🕸️* .broadcastgroup
-*│ 🕸️* .bcgc
-*│ 🕸️* .limpiarsubbots
-*│ 🕸️* .delplugin
-*│ 🕸️* .removeplugin
-*│ 🕸️* .detectarsyntax
-*│ 🕸️* .dsowner
-*│ 🕸️* .$
-*│ 🕸️* .update
-*│ 🕸️* .followchannel <link>
-*│ 🕸️* .getmeta
-*│ 🕸️* .getplugin *<nombre>*
-*│ 🕸️* .groups
-*│ 🕸️* .grouplist
-*│ 🕸️* .ip <dirección>
-*│ 🕸️* .ptvch
-*│ 🕸️* .restart
-*│ 🕸️* .reunion
-*│ 🕸️* .meeting
-*│ 🕸️* .saveplugin
-*│ 🕸️* .spam2
-*│ 🕸️* .unbanuser <@tag>
-*│ 🕸️* .darcode <@user|number>
+*╭──* 🎄 \`COMANDOS DEL CREADOR (OWNER)\` *🎅*
+*│ ❄️* .limpiar
+*│ ❄️* .addowner <numero/@tag/responde>
+*│ ❄️* .banuser <@tag>
+*│ ❄️* .broadcastgroup
+*│ ❄️* .bcgc
+*│ ❄️* .limpiarsubbots
+*│ ❄️* .delplugin
+*│ ❄️* .removeplugin
+*│ ❄️* .detectarsyntax
+*│ ❄️* .dsowner
+*│ ❄️* .$
+*│ ❄️* .update
+*│ ❄️* .followchannel <link>
+*│ ❄️* .getmeta
+*│ ❄️* .getplugin *<nombre>*
+*│ ❄️* .groups
+*│ ❄️* .grouplist
+*│ ❄️* .ip <dirección>
+*│ ❄️* .ptvch
+*│ ❄️* .restart
+*│ ❄️* .reunion
+*│ ❄️* .meeting
+*│ ❄️* .saveplugin
+*│ ❄️* .spam2
+*│ ❄️* .unbanuser <@tag>
+*│ ❄️* .darcode <@user|number>
 *╰─────────────╯*`.trim()
 
     let finalMenu = infoUser + '\n\n' + comandosOwner
@@ -69,7 +69,7 @@ let handler = async (m, { conn, usedPrefix }) => {
       message: { contactMessage: { displayName: "SHADOW-BOT-MD", vcard: vcard } } 
     }
 
-    await m.react('🎃')
+    await m.react('🎄')
 
     let media;
     try {
@@ -83,7 +83,7 @@ let handler = async (m, { conn, usedPrefix }) => {
         message: {
           interactiveMessage: {
             body: { text: finalMenu },
-            footer: { text: "🎃 " + botname + " 🦇" },
+            footer: { text: "🎄 " + botname + " 🎅" },
             header: media ? {
               hasMediaAttachment: true,
               imageMessage: media.imageMessage
@@ -93,21 +93,21 @@ let handler = async (m, { conn, usedPrefix }) => {
                 {
                   name: "cta_url",
                   buttonParamsJson: JSON.stringify({
-                    display_text: "🎃 Canal Oficial 🦇",
+                    display_text: "🎄 Canal Oficial 🎅",
                     url: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O"
                   })
                 },
                 {
                   name: "quick_reply",
                   buttonParamsJson: JSON.stringify({
-                    display_text: "💻 Code 🎃",
+                    display_text: "💻 Code 🎄",
                     id: `${usedPrefix}code`
                   })
                 },
                 {
                   name: "quick_reply",
                   buttonParamsJson: JSON.stringify({
-                    display_text: "🦇 Ping ⚡",
+                    display_text: "❄️ Ping ⚡",
                     id: `${usedPrefix}ping`
                   })
                 },
@@ -121,7 +121,7 @@ let handler = async (m, { conn, usedPrefix }) => {
                 {
                   name: "quick_reply",
                   buttonParamsJson: JSON.stringify({
-                    display_text: "👑 Lord Shadow 🦇",
+                    display_text: "👑 Lord Shadow 🎅",
                     id: `${usedPrefix}owner`
                   })
                 }

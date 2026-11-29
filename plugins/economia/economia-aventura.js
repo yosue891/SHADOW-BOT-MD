@@ -75,7 +75,7 @@ const aventuras = [
 { tipo: 'victoria', mensaje: 'Triunfas en el duelo contra el caballero corrupto de Invalion,' },
 { tipo: 'victoria', mensaje: 'Conquistas la fortaleza maldita de las Sombras Rojas sin sufrir bajas,' },
 { tipo: 'victoria', mensaje: 'Te infiltras en el templo del Vacío y recuperas el cristal del equilibrio,' },
-{ tipo: 'victoria', mensaje: 'Resuelves el acertijo de la cripta eterna y obtienes un tesoro legendario,' },
+{ tipo: 'victoria', mensaje: 'Resuelves el acertijo de la templo invernal y obtienes un tesoro legendario,' },
 { tipo: 'derrota', mensaje: 'El hechicero oscuro te lanzó una maldición y huyes perdiendo recursos,' },
 { tipo: 'derrota', mensaje: 'Te extravías en la jungla de Zarkelia y unos bandidos te asaltan,' },
 { tipo: 'derrota', mensaje: 'Un basilisco te embiste y escapas herido sin botín,' },

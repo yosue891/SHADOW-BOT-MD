@@ -4,20 +4,20 @@ import { generateWAMessageFromContent, generateWAMessageContent, proto } from '@
 
 let handler = async (m, { conn }) => {
   try {
-    await m.react('🎃')
+    await m.react('🎄')
     let res = await fetch('https://api.github.com/repos/yosue891/SHADOW-BOT-MD')
     if (!res.ok) throw new Error('Error al obtener datos del repositorio Shadow-BOT-MD')
     let json = await res.json()
 
-    let txt = `*🎃🦇  S H A D O W - B O T - M D • H A L L O W E E N  🦇🎃*\n\n`
-    txt += `⚰️  *Grimorio del Proyecto* : ${json.name}\n`
-    txt += `👀  *Espectros en las Sombras* : ${json.watchers_count}\n`
-    txt += `📦  *Tamaño del Dominio* : ${(json.size / 1024).toFixed(2)} MB\n`
-    txt += `🕰️  *Última Invocación* : ${moment(json.updated_at).format('DD/MM/YY - HH:mm:ss')}\n`
-    txt += `🔗  *Portal Secreto* : ${json.html_url}\n`
-    txt += `🌌  *Clones de Ultratumba* : ${json.forks_count}\n`
-    txt += `⭐  *Estrellas de la Noche Eterna* : ${json.stargazers_count}\n\n`
-    txt += `『🎃』 *En la noche de brujas, el poder de las sombras se desata...*\n\n`
+    let txt = `*🎄🎅  S H A D O W - B O T - M D • N A V I D A D  🎅🎄*\n\n`
+    txt += `⚰️  *Repositorio del Proyecto* : ${json.name}\n`
+    txt += `👀  *Observadores en las Sombras* : ${json.watchers_count}\n`
+    txt += `📦  *Tamaño del Proyecto* : ${(json.size / 1024).toFixed(2)} MB\n`
+    txt += `🕰️  *Última Actualización* : ${moment(json.updated_at).format('DD/MM/YY - HH:mm:ss')}\n`
+    txt += `🔗  *Enlace Oficial* : ${json.html_url}\n`
+    txt += `🌌  *Forks del Proyecto* : ${json.forks_count}\n`
+    txt += `⭐  *Estrellas Navideñas* : ${json.stargazers_count}\n\n`
+    txt += `『🎄』 *En esta mágica Navidad, el poder de las sombras se ilumina...*\n\n`
     txt += `👑  *Lord Shadow*: Yosue`
 
     const thumbBuffer = await (await fetch('https://i.postimg.cc/rFfVL8Ps/image.jpg')).buffer()
@@ -33,11 +33,11 @@ let handler = async (m, { conn }) => {
             'VERSION:3.0\n' +
             'N:;script;;;\n' +
             'FN:script\n' +
-            'ORG:Shadow Garden Halloween\n' +
+            'ORG:Shadow Garden Navidad\n' +
             'TITLE:\n' +
             'item1.TEL;waid=5804242773183:+58 0424-2773183\n' +
             'item1.X-ABLabel:Creador\n' +
-            'X-WA-BIZ-DESCRIPTION:Repositorio oficial de Shadow Garden Halloween\n' +
+            'X-WA-BIZ-DESCRIPTION:Repositorio oficial de Shadow Garden Navidad\n' +
             'X-WA-BIZ-NAME:script\n' +
             'END:VCARD'
         }
@@ -55,7 +55,7 @@ let handler = async (m, { conn }) => {
         message: {
           interactiveMessage: proto.Message.InteractiveMessage.fromObject({
             body: { text: txt },
-            footer: { text: '🎃 SHADOW-BOT-MD • HALLOWEEN 🦇' },
+            footer: { text: '🎄 SHADOW-BOT-MD • NAVIDAD 🎅' },
             header: {
               hasMediaAttachment: true,
               imageMessage: media.imageMessage
@@ -65,7 +65,7 @@ let handler = async (m, { conn }) => {
                 {
                   name: 'cta_url',
                   buttonParamsJson: JSON.stringify({
-                    display_text: '📦 Grimorio del Bot 🎃',
+                    display_text: '📦 Repositorio del Bot 🎄',
                     url: json.html_url
                   })
                 },

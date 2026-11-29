@@ -26,43 +26,43 @@ var handler = async (m, { conn }) => {
   let { registered } = user
 
   const frasesShadow = [
-    'Las sombras vigilan en silencio bajo la noche de brujas.',
-    'El aquelarre observa más allá de la luz.',
-    'Quien abraza sus sombras en Halloween, encuentra el verdadero poder.',
-    'Los espectros nunca descansan, siempre están presentes.',
-    'El grimorio prohibido revela la fuerza de Shadow Garden.'
+    'Las sombras vigilan en silencio bajo la nieve navideña.',
+    'El clan navideño observa más allá de la luz.',
+    'Quien abraza sus sombras en Navidad, encuentra el verdadero poder.',
+    'El espíritu navideño de las sombras nunca descansa.',
+    'El pergamino navideño revela la fuerza de Shadow Garden.'
   ]
   const fraseElegida = frasesShadow[Math.floor(Math.random() * frasesShadow.length)]
   
   let animacion = `
-🎃🦇 〘 *Shadow Bot — Invocación de Perfil* 〙 🦇🎃
+🎄❄️ 〘 *Shadow Bot — Perfil Navideño* 〙 ❄️🎄
 
-🕯️ Abriendo el grimorio de ultratumba...
-🌌 Sincronizando con el Aquelarre de las Sombras...
-🕸️ Desatando los sellos de Halloween...
+✨ Abriendo el pergamino de Navidad...
+🌌 Sincronizando con el Clan de las Sombras...
+❄️ Desatando la magia navideña...
 
 ✦✦✦ 𝙲𝙰𝚁𝙶𝙰 𝙲𝙾𝙼𝙿𝙻𝙴𝚃𝙰 ✦✦✦
 
-*El archivo sombrío ha sido revelado...* 🕯️
+*El archivo navideño ha sido revelado...* 🎅
 `.trim()
 
   await conn.sendMessage(m.chat, { text: animacion, ...rcanal }, { quoted: m })
 
-  let str = `🎃 『 ＡＲＣＨＩＶＯ ＳＯＭＢＲＩＯ • ＨＡＬＬＯＷＥＥＮ 』 🦇
+  let str = `🎄 『 ＡＲＣＨＩＶＯ ＳＯＭＢＲＩＯ • ＮＡＶＩＤＡＤ 』 ❄️
 
-🕯️ *Contratista:* ${username}
+🎅 *Usuario:* ${username}
 🆔 *Identificador:* @${who.replace(/@.+/, '')}
-📜 *Pacto Sellado:* ${registered ? '🎃 Sí (Pacto Activo)' : '❌ No'}
+📜 *Pacto Navideño:* ${registered ? '🎄 Sí (Registrado)' : '❌ No'}
 
-✦ *Susurro de Ultratumba:*
+✦ *Mensaje Navideño:*
 "${fraseElegida}"
 
 ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
-🎃 *Shadow-BOT-MD* — El aquelarre sombrío nunca duerme 🦇
+🎄 *Shadow-BOT-MD* — La magia navideña nunca se apaga 🎅
 `
 
-  const wm = (typeof global !== 'undefined' && global.wm) ? global.wm : '🎃 SHADOW-BOT-MD • HALLOWEEN 🦇'
-  const bot = '🎃 Shadow-BOT-MD 🦇'
+  const wm = (typeof global !== 'undefined' && global.wm) ? global.wm : '🎄 SHADOW-BOT-MD • NAVIDAD 🎅'
+  const bot = '🎄 Shadow-BOT-MD 🎅'
 
   let fkontak = {
     key: { participants: '0@s.whatsapp.net', remoteJid: 'status@broadcast', fromMe: false, id: 'Halo' },
@@ -80,8 +80,8 @@ var handler = async (m, { conn }) => {
     wm,
     pp, 
     [
-      ['👑 Creadores 🦇', '#owner'],
-      ['🎃 Menú de Halloween 🕯️', '/menu']
+      ['👑 Creadores ❄️', '#owner'],
+      ['🎄 Menú de Navidad 🎅', '/menu']
     ],
     null,
     [[bot, 'https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O']],

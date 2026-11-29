@@ -203,15 +203,15 @@ var handler = async (m, { conn, args, usedPrefix, command }) => {
 
   if (!matchedUrl) {
     return m.reply(
-      `🎃 [ 🕸️ ] Has olvidado el enlace de TikTok... ¿Acaso temes revelar el portal?\n\n[ 🦇 ] Ejemplo: ${usedPrefix + command} https://www.tiktok.com/@tiktok/video/7413042588074200326`
+      `🎄 [ ❄️ ] Ingresa un enlace de TikTok válido.\n\n[ 🎅 ] Ejemplo: ${usedPrefix + command} https://www.tiktok.com/@tiktok/video/7413042588074200326`
     )
   }
 
   try {
-    if (m.react) await m.react('🎃')
+    if (m.react) await m.react('🎄')
     await conn.reply(
       m.chat,
-      '🎃 [ ⏳ ] Invocando el video en las sombras de Halloween... Preparando transferencia dimensional... 🦇',
+      '🎄 [ ⏳ ] Descargando el video con magia navideña... Preparando el envío... 🎅',
       m
     )
 
@@ -220,18 +220,18 @@ var handler = async (m, { conn, args, usedPrefix, command }) => {
     if (!tiktokData || (!tiktokData.video && (!tiktokData.images || !tiktokData.images.length))) {
       if (m.react) await m.react('✖️')
       return m.reply(
-        '🎃 [ 🕳️ ] La sombra no pudo extraer el video. El vínculo está maldito, es privado o fue eliminado.'
+        '❄️ [ ❌ ] No se pudo extraer el video. El enlace es privado, inválido o fue eliminado.'
       )
     }
 
-    let shadowInfo = `🎃📜 Fragmento extraído:\n> ${tiktokData.title || 'Sin título'}`
+    let shadowInfo = `🎄📜 Video descargado:\n> ${tiktokData.title || 'Sin título'}`
     if (tiktokData.author && tiktokData.author !== 'TikTok User') {
       shadowInfo += `\n👤 Autor: ${tiktokData.author}`
     }
 
     // PRIORIDAD 1: Si hay video, SIEMPRE enviar el archivo de video reproducible
     if (tiktokData.video) {
-      const standardCaption = `🎃🦇 *TRANSMISIÓN DE ULTRATUMBA COMPLETADA* 🦇🎃\n\n${shadowInfo}\n\n⚔️ *Shadow Garden*`
+      const standardCaption = `🎄❄️ *DESCARGA NAVIDEÑA COMPLETADA* ❄️🎄\n\n${shadowInfo}\n\n⚔️ *Shadow Garden*`
 
       const videoBuffer = await downloadVideoBuffer(tiktokData.video)
 
@@ -268,7 +268,7 @@ var handler = async (m, { conn, args, usedPrefix, command }) => {
       const images = tiktokData.images.slice(0, 10)
       for (let i = 0; i < images.length; i++) {
         const caption = i === 0
-          ? `🎃🦇 *TRANSMISIÓN DE IMÁGENES COMPLETADA* 🦇🎃\n\n${shadowInfo}\n\n📸 Foto [${i + 1}/${images.length}]`
+          ? `🎄❄️ *DESCARGA DE IMÁGENES COMPLETADA* ❄️🎄\n\n${shadowInfo}\n\n📸 Foto [${i + 1}/${images.length}]`
           : `📸 Foto [${i + 1}/${images.length}]`
         await conn.sendMessage(m.chat, { image: { url: images[i] }, caption }, { quoted: m })
       }
@@ -284,7 +284,7 @@ var handler = async (m, { conn, args, usedPrefix, command }) => {
     }
 
     if (m.react) await m.react('✖️')
-    return m.reply('🎃 [ 🕳️ ] No se encontró contenido multimedia para enviar.')
+    return m.reply('❄️ [ ❌ ] No se encontró contenido multimedia para enviar.')
 
   } catch (error1) {
     console.error('[TIKTOK ERROR]:', error1)

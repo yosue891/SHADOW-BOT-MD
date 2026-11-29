@@ -148,12 +148,12 @@ let handler = async (m, { conn, args }) => {
   if (opt === 'details') {
     try {
       const detailText =
-        '🎃🦇 _Shadow Garden • Sellos Arcanos de Halloween_\n\n' +
+        '🎄🎅 _Shadow Garden • Stickers y Sellos Navideños_\n\n' +
         'Estos son los estilos oscuros disponibles para forjar tu sello personalizado:\n\n' +
         Object.keys(styles).map(k => '🕯️ *s ' + k + '* \u2014 ' + styles[k]).join('\n')
       await conn.relayMessage(from, {
         interactiveMessage: {
-          header: { title: '🎃 Shadow Garden • Halloween 🦇' },
+          header: { title: '🎄 Shadow Garden • Navidad 🎅' },
           body: { text: detailText },
           nativeFlowMessage: {
             buttons: [{ name: 'inapp_signup', buttonParamsJson: '{}' }],
@@ -173,8 +173,8 @@ let handler = async (m, { conn, args }) => {
 
   if (!/image|video/.test(mime)) {
     const helpText =
-      '🎃 Hola ' + (m.pushName || 'contratista') + ', responde a una *imagen* o *video* para forjar tu sello sombrío en Halloween 🦇\n\n' +
-      'Presiona el botón de *Ver detalles* para ver todas las formas disponibles en el aquelarre 🕯️'
+      '🎄 Hola ' + (m.pushName || 'contratista') + ', responde a una *imagen* o *video* para forjar tu sticker navideño 🎅\n\n' +
+      'Presiona el botón de *Ver detalles* para ver todas las formas disponibles ❄️'
 
     try {
       await conn.relayMessage(from, {

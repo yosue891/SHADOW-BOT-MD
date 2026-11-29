@@ -322,7 +322,7 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
               jpegThumbnail: thumb
             } : undefined,
             title: isAdd ? '⚔️ BIENVENIDO A SHADOW GARDEN ⚔️' : '🥀 DESPEDIDA DE SHADOW GARDEN 🥀',
-            description: isAdd ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el aquelarre',
+            description: isAdd ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el grupo navideño',
             currencyCode: 'USD',
             priceAmount1000: '0',
             retailerId: 'ShadowGarden',
@@ -348,7 +348,7 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
               productImage: mediaImg,
               productId: isAddAction ? 'welcome-001' : 'goodbye-001',
               title: isAddAction ? '⚔️ BIENVENIDO A SHADOW GARDEN ⚔️' : '🥀 DESPEDIDA DE SHADOW GARDEN 🥀',
-              description: isAddAction ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el aquelarre',
+              description: isAddAction ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el grupo navideño',
               currencyCode: 'USD',
               priceAmount1000: '0',
               retailerId: '1677',

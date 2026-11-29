@@ -155,17 +155,17 @@ const creators = [
     role: "👑 Lord Shadow (Owner Principal)",
     number: "584242773183",
     image: "https://u.pone.rs/krpiuhdc.jpg",
-    description: "🎃 Creador principal y líder de Shadow Garden.\n\n🌐 GitHub: github.com/yosue891\n📢 Canal: https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
-    btnLabel: "🎃 Canal de Yosue 🦇",
+    description: "🎄 Creador principal y líder de Shadow Garden.\n\n🌐 GitHub: github.com/yosue891\n📢 Canal: https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
+    btnLabel: "🎄 Canal de Yosue 🎅",
     btnUrl: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O"
   },
   {
     name: "Ado",
-    role: "🦇 Segundo Creador Principal",
+    role: "🎅 Segundo Creador Principal",
     number: "50498273976",
     image: "https://u.pone.rs/zhxfvcvh.jpg",
-    description: "🕯️ Co-creador principal y encargado de la optimización del aquelarre sombrío.\n\n🌐 GitHub: github.com/ado-hub\n📢 Canal: https://whatsapp.com/channel/0029VbD5h6s0AgWBpfCQlw2P\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
-    btnLabel: "🎃 Canal de Ado 🦇",
+    description: "🕯️ Co-creador principal y encargado de la optimización del Shadow Garden Navideño.\n\n🌐 GitHub: github.com/ado-hub\n📢 Canal: https://whatsapp.com/channel/0029VbD5h6s0AgWBpfCQlw2P\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
+    btnLabel: "🎄 Canal de Ado 🎅",
     btnUrl: "https://whatsapp.com/channel/0029VbD5h6s0AgWBpfCQlw2P"
   },
   {
@@ -174,7 +174,7 @@ const creators = [
     number: "51921826291",
     image: "https://u.pone.rs/lixzzxmi.jpg",
     description: "⚔️ Co-creador principal y líder estratégico del Shadow Garden.\n\n📢 Canal: https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
-    btnLabel: "🎃 Canal Oficial 🦇",
+    btnLabel: "🎄 Canal Oficial 🎅",
     btnUrl: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O"
   },
   {
@@ -183,7 +183,7 @@ const creators = [
     number: "526242255295",
     image: "https://u.pone.rs/pbtcofet.jpg",
     description: "🔮 Desarrollador oficial y hechicero del código en Shadow Garden.\n\n📢 Canal: https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
-    btnLabel: "🎃 Canal Oficial 🦇",
+    btnLabel: "🎄 Canal Oficial 🎅",
     btnUrl: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O"
   },
   {
@@ -192,7 +192,7 @@ const creators = [
     number: "59163069329",
     image: "https://u.pone.rs/djyyxuim.jpg",
     description: "⚡ Desarrollador del bot y guardián de las sombras.\n\n📢 Canal: https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
-    btnLabel: "🎃 Canal Oficial 🦇",
+    btnLabel: "🎄 Canal Oficial 🎅",
     btnUrl: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O"
   },
   {
@@ -200,8 +200,8 @@ const creators = [
     role: "💻 Desarrollador Oficial",
     number: "50432955554",
     image: "https://u.pone.rs/svuwkpgr.jpg",
-    description: "🌙 Desarrollador oficial y arquitecto de funciones del aquelarre.\n\n📢 Canal: https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
-    btnLabel: "🎃 Canal Oficial 🦇",
+    description: "🌙 Desarrollador oficial y arquitecto de funciones de Shadow Garden.\n\n📢 Canal: https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
+    btnLabel: "🎄 Canal Oficial 🎅",
     btnUrl: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O"
   },
   {
@@ -210,14 +210,14 @@ const creators = [
     number: "380970121849",
     image: "https://u.pone.rs/tmscwlcm.jpg",
     description: "🛡️ Desarrollador oficial y centinela del núcleo de las sombras.\n\n📢 Canal: https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O\n📦 Repo: https://github.com/yosue891/SHADOW-BOT-MD.git",
-    btnLabel: "🎃 Canal Oficial 🦇",
+    btnLabel: "🎄 Canal Oficial 🎅",
     btnUrl: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O"
   }
 ]
 
 const handler = async (m, { conn }) => {
   try {
-    await m?.react?.("🎃").catch(() => null);
+    await m?.react?.("🎄").catch(() => null);
 
     const cardPromises = creators.map(async (creator) => {
       try {
@@ -229,13 +229,13 @@ const handler = async (m, { conn }) => {
 
         return {
           body: {
-            text: `🎃 Desarrollador: ${creator.name}\n🦇 Rol: ${creator.role}\n\n${creator.description}`
+            text: `🎄 Desarrollador: ${creator.name}\n🎅 Rol: ${creator.role}\n\n${creator.description}`
           },
           footer: {
-            text: "🎃 SHADOW GARDEN • HALLOWEEN 🦇"
+            text: "🎄 SHADOW GARDEN • NAVIDAD 🎅"
           },
           header: {
-            title: `🎃 ${creator.name} 🦇`,
+            title: `🎄 ${creator.name} 🎅`,
             hasMediaAttachment: true,
             imageMessage
           },
@@ -244,7 +244,7 @@ const handler = async (m, { conn }) => {
               {
                 name: "cta_url",
                 buttonParamsJson: JSON.stringify({
-                  display_text: `🎃 Chatear con ${creator.name}`,
+                  display_text: `🎄 Chatear con ${creator.name}`,
                   url: `https://wa.me/${creator.number}?text=Hola+${encodeURIComponent(creator.name)},+vengo+desde+el+bot.`
                 })
               },
@@ -258,7 +258,7 @@ const handler = async (m, { conn }) => {
               {
                 name: "cta_url",
                 buttonParamsJson: JSON.stringify({
-                  display_text: "📦 Repositorio GitHub 🦇",
+                  display_text: "📦 Repositorio GitHub 🎅",
                   url: "https://github.com/yosue891/SHADOW-BOT-MD.git"
                 })
               }
@@ -336,7 +336,7 @@ const handler = async (m, { conn }) => {
   } catch (error) {
     console.error("[OWNER ERROR]", error);
 
-    let fallbackText = `🎃🦇 *[ SHADOW GARDEN • EQUIPO DE CREADORES ]* 🦇🎃\n\n`;
+    let fallbackText = `🎄🎅 *[ SHADOW GARDEN • EQUIPO DE CREADORES ]* 🎅🎄\n\n`;
     for (const c of creators) {
       fallbackText += `👑 *${c.name}* — ${c.role}\n`;
       fallbackText += `» 📱 *WhatsApp:* https://wa.me/${c.number}\n`;

@@ -228,13 +228,13 @@ function findLanguage(input, languages) {
 function buildLanguageList(languages, current) {
   const entries = Object.entries(languages).filter(([code]) => code !== 'auto')
   const lines = entries.map(
-    ([code, name]) => `${code === current ? '▸ 🎃' : '◦'} \`${code}\` — ${name}`
+    ([code, name]) => `${code === current ? '▸ 🎄' : '◦'} \`${code}\` — ${name}`
   )
 
   return (
     `🌐 *ɪᴅɪᴏᴍᴀs ᴅɪsᴘᴏɴɪʙʟᴇs • ꜱʜᴀᴅᴏᴡ ɢᴀʀᴅᴇɴ*\n\n` +
     `> 🕯️ Idioma actual: *${languages[current] || current}* (\`${current}\`)\n` +
-    `> 🦇 Total: *${entries.length}* idiomas\n\n` +
+    `> 🎅 Total: *${entries.length}* idiomas\n\n` +
     `${lines.join('\n')}`
   )
 }
@@ -276,7 +276,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
     await m.react('🌐')
     const list = buildLanguageList(languages, current)
     const ayuda =
-      `\n\n╭── 🎃 *ᴄóᴍᴏ ᴜsᴀʀ* 🦇 ──╮\n` +
+      `\n\n╭── 🎄 *ᴄóᴍᴏ ᴜsᴀʀ* 🎅 ──╮\n` +
       `│ 🕯️ \`${usedPrefix + command} japon\` — traduce el bot al japonés\n` +
       `│ 🕯️ \`${usedPrefix + command} ingles\` — traduce el bot al inglés\n` +
       `│ 🕯️ \`${usedPrefix + command} ja\` — también sirve el código directo\n` +
@@ -296,10 +296,10 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
   if (RESET_WORDS.includes(normalize(input))) {
     saveLangToDb(DEFAULT_LANG)
     setBotLang(DEFAULT_LANG)
-    await m.react('🎃')
+    await m.react('🎄')
     return m.reply(
       `✅ *ɪᴅɪᴏᴍᴀ ʀᴇsᴛᴀᴜʀᴀᴅᴏ*\n\n` +
-      `> El bot vuelve a manifestarse en *español* 🎃\n` +
+      `> El bot vuelve a manifestarse en *español* 🎄\n` +
       `> Traducción en caliente desactivada.`
     )
   }
@@ -326,7 +326,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
   saveLangToDb(found.code)
   setBotLang(found.code)
-  await m.react('🎃')
+  await m.react('🎄')
 
   // Mensaje de confirmación traducido al idioma elegido
   let confirmacion = `El bot ahora responde en ${found.name}. Todos los mensajes se traducirán automáticamente en las sombras.`
@@ -338,7 +338,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
   return m.reply(
     `✅ *ɪᴅɪᴏᴍᴀ ᴄᴀᴍʙɪᴀᴅᴏ • ꜱʜᴀᴅᴏᴡ ɢᴀʀᴅᴇɴ*\n\n` +
-    `╭── 🎃 *${String(found.name).toUpperCase()}* 🦇 ──╮\n` +
+    `╭── 🎄 *${String(found.name).toUpperCase()}* 🎅 ──╮\n` +
     `│ 🔤 Código: \`${found.code}\`\n` +
     `│ 💾 En caché: \`${stats.entries}\` frases\n` +
     `│ ↩️ Restaurar: \`${usedPrefix + command} off\`\n` +

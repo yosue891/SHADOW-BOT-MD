@@ -34,13 +34,13 @@ global.MichiJadibts = false
 
 
 global.multiplier = 1
-global.botname = "🎃 ღ𝐒𝐇𝐀𝐃𝐎𝐖-𝐁𝐎𝐓-𝐌𝐃 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍༻๖ۣۜ 🦇"
-global.textbot = "🎃 SHADOW GARDEN • HALLOWEEN 🦇"
-global.dev = "🎃 SHADOW GARDEN 🦇"
-global.author = "🎃 *SHADOW GARDEN • HALLOWEEN* 🦇 © 𝙮𝙤𝙨𝙪𝙚"
-global.etiqueta = "🎃 𝙮𝙤𝙨𝙪𝙚 | 𝟤𝟢𝟤𝟧 🦇"
-global.wm = "🎃 SHADOW-BOT-MD • HALLOWEEN 🦇"
-global.titulowm = "🎃 SHADOW GARDEN • HALLOWEEN 🦇"
+global.botname = "🎄 ღ𝐒𝐇𝐀𝐃𝐎𝐖-𝐁𝐎𝐓-𝐌𝐃 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃༻๖ۣۜ 🎅"
+global.textbot = "❄️ SHADOW GARDEN • NAVIDAD 🎄"
+global.dev = "🎄 SHADOW GARDEN 🎅"
+global.author = "🎄 *SHADOW GARDEN • NAVIDAD* 🎅 © 𝙮𝙤𝙨𝙪𝙚"
+global.etiqueta = "❄️ 𝙮𝙤𝙨𝙪𝙚 | 𝟤𝟢𝟤𝟧 🎄"
+global.wm = "🎄 SHADOW-BOT-MD • NAVIDAD 🎅"
+global.titulowm = "❄️ SHADOW GARDEN • NAVIDAD 🎄"
 global.currency = "¢ Pesos"
 global.michipg = "https://i.ibb.co/3NfYh9k/default-avatar.png"
 global.icono = "https://i.ibb.co/3NfYh9k/default-avatar.png"

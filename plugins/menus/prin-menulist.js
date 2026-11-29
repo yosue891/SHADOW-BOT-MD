@@ -91,31 +91,31 @@ let handler = async (m, { conn, usedPrefix: _p }) => {
     const headerGreet = `${limaGreetingText()}`
     const tagUser = '@' + m.sender.split('@')[0]
 
-    const menu = `🎃 ¡Saludos en la Noche de Brujas, *${tagUser}*! 🦇 ${headerGreet}
-Bienvenido a *${meName || 'Shadow-BOT-MD'}*, donde el Shadow Garden despierta bajo la luna de Halloween 🌌🕸️
+    const menu = `🎄 ¡Feliz Navidad, *${tagUser}*! 🎅 ${headerGreet}
+Bienvenido a *${meName || 'Shadow-BOT-MD'}*, donde el Shadow Garden despierta bajo la luna de Navidad 🌌🕸️
 
-╭──┈➤ 🎃 *\`CONTRATISTA SOMBRÍO\`* 🦇
+╭──┈➤ 🎄 *\`USUARIO SOMBRÍO\`* 🎅
 │ 𔓕 *Nombre*  : ${name}
 │ 𔓕 *Tag*     : ${tagUser}
 │ 𔓕 *Rol*     : ${role}
 │ 𔓕 *Nivel*   : ${level} (${(exp - (min || 0))}/${xp || 100})
 │ 𔓕 *Límite*  : ${limit} 🩸
 │ 𔓕 *Money*   : S/.${money.toLocaleString('es-PE')} 🪙
-│ 𔓕 *Premium* : ${prem ? '🎃 Sellado' : '❌ Sin pacto'}
+│ 𔓕 *Premium* : ${prem ? '🎄 Registrado' : '❌ Sin registrar'}
 ╰────────────────┈➤
 
-╭──┈➤ 🦇 *\`NÚCLEO DE LA SOMBRA\`* 🎃
+╭──┈➤ 🎅 *\`DATOS DEL BOT\`* 🎄
 │ 𔓕 *Nombre*     : ${meName || 'ShadowBot'}
 │ 𔓕 *Maestro*    : ${_package?.author?.name || 'dev'}
 │ 𔓕 *Aura*       : WhatsApp Business
 │ 𔓕 *Prefix*     : ${_p}
 │ 𔓕 *Modo*       : ${global.opts?.['self'] ? 'Oculto (Privado)' : 'Manifiesto (Público)'}
-│ 𔓕 *Rituales*   : ${totalFitur}+
+│ 𔓕 *Comandos*   : ${totalFitur}+
 │ 𔓕 *Version*    : ${_package?.version || '1.0.0'}
 │ 𔓕 *Arcano*     : Javascript (NodeJs)
 │ 𔓕 *Librería*   : Baileys-MD
-│ 𔓕 *Vigilia*    : ${uptime} 🕯️
-│ 𔓕 *Almas*      : ${totalreg} (${rtotalreg} iniciadas) 👻
+│ 𔓕 *Actividad*    : ${uptime} 🕯️
+│ 𔓕 *Usuarios*      : ${totalreg} (${rtotalreg} registrados) 👻
 │ 𔓕 *Hora*       : ${time}
 │ 𔓕 *Noche*      : ${week}
 │ 𔓕 *Fecha*      : ${date}
@@ -130,7 +130,7 @@ Bienvenido a *${meName || 'Shadow-BOT-MD'}*, donde el Shadow Garden despierta ba
           fileLength: { low: -727379969, high: 232, unsigned: true },
           pageCount: 0,
           mediaKey: Buffer.from('3163ba7c8db6dd363c4f48bda2735cc0d0413e57567f0a758f514f282889173c', 'hex'),
-          fileName: '🎃 Shadow Garden • Halloween 🦇',
+          fileName: '🎄 Shadow Garden • Navidad 🎅',
           fileEncSha256: Buffer.from('652f2ff6d8a8dae9f5c9654e386de5c01c623fe98d81a28f63dfb0979a44a22f', 'hex'),
           directPath: '/v/t62.7119-24/539012045_745537058346694_1512031191239726227_n.enc',
           mediaKeyTimestamp: { low: 1756370084, high: 0, unsigned: false },

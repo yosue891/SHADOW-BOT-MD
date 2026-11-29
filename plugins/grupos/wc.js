@@ -182,7 +182,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
               jpegThumbnail: thumb
             } : undefined,
             title: !isGoodbye ? '⚔️ BIENVENIDO A SHADOW GARDEN ⚔️' : '🥀 DESPEDIDA DE SHADOW GARDEN 🥀',
-            description: !isGoodbye ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el aquelarre',
+            description: !isGoodbye ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el grupo navideño',
             currencyCode: 'USD',
             priceAmount1000: '0',
             retailerId: 'ShadowGarden',
@@ -200,7 +200,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
           productImage: imageBuffer,
           productId: !isGoodbye ? 'welcome-001' : 'goodbye-001',
           title: !isGoodbye ? '⚔️ BIENVENIDO A SHADOW GARDEN ⚔️' : '🥀 DESPEDIDA DE SHADOW GARDEN 🥀',
-          description: !isGoodbye ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el aquelarre',
+          description: !isGoodbye ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el grupo navideño',
           currencyCode: 'USD',
           priceAmount1000: '0',
           retailerId: '1677',

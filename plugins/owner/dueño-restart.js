@@ -1,9 +1,9 @@
 let handler = async (m, { conn, usedPrefix, command, isROwner }) => {
   if (!isROwner) return
   try {
-    await m.react('🎃')
-    m.reply(`🎃 *Discípulo de las Sombras • Halloween* 🦇\nEl ritual de reinicio ha comenzado...\n○ Invocando a *${global.botname}* 🕯️\n> ► Espera mientras el *Socket* renace de ultratumba.`)
-    await m.react('🦇')
+    await m.react('🎄')
+    m.reply(`🎄 *Shadow Garden • Reinicio Navideño* 🎅\nEl reinicio del sistema ha comenzado...\n○ Iniciando a *${global.botname}* ❄️\n> ► Espera mientras el *Socket* se conecta nuevamente.`)
+    await m.react('🎅')
     setTimeout(() => {
       if (process.send) {
         process.send("restart")

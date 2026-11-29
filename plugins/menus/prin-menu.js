@@ -81,34 +81,34 @@ let handler = async (m, { conn, usedPrefix }) => {
     }
 
     const infoUser = [
-      "─┈➤ 🎃 *`CONTRATISTA SOMBRÍO`* 🦇",
+      "─┈➤ 🎄 *`USUARIO SOMBRÍO`* 🎅",
       `𔓕 *Nombre*   : ${name}`,
       `𔓕 *Tag*      : ${tagUser}`,
-      `𔓕 *Pacto*    : ${isRegistered ? "🎃 Sellado" : "❌ Sin sellar"}`
+      `𔓕 *Registro*    : ${isRegistered ? "🎄 Registrado" : "❌ Sin registrar"}`
     ].join("\n")
 
     const infoBot = [
-      "╭──┈ 🎃 *`SHADOW GARDEN • HALLOWEEN`* 🦇",
-      `│ 🎃 *Nombre*  : ${botNameToShow}`,
-      `│ 🦇 *Linaje*  : ${botType}`,
-      `│ 🕸️ *Prefijo* : ${usedPrefix}`,
-      `│ 🕯️ *Vigilia* : ${uptime}`,
-      `│ 🌘 *Hora*    : ${time}`,
-      `│ 🍂 *Fecha*   : ${date}`,
+      "╭──┈ 🎄 *`SHADOW GARDEN • NAVIDAD`* 🎅",
+      `│ 🎄 *Nombre*  : ${botNameToShow}`,
+      `│ 🎅 *Tipo*  : ${botType}`,
+      `│ ❄️ *Prefijo* : ${usedPrefix}`,
+      `│ ⏱️ *Activo* : ${uptime}`,
+      `│ 🎁 *Hora*    : ${time}`,
+      `│ ⛄ *Fecha*   : ${date}`,
       "╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─"
     ].join("\n")
 
     const menuText = [
-      `¡Saludos en la noche de brujas, *${tagUser}*! 🎃`,
-      `Bienvenido a *${botNameToShow}* 🦇`,
-      `_« Las sombras cobran vida bajo la luna de Halloween... »_ 🕯️`,
+      `¡Feliz Navidad, *${tagUser}*! 🎄`,
+      `Bienvenido a *${botNameToShow}* 🎅`,
+      `_« La magia de las sombras ilumina esta Navidad... »_ ❄️`,
       ``,
       infoUser,
       ``,
       infoBot,
       ``,
-      ` 🎃 *\`CANAL OFICIAL\`* 🦇`,
-      `🕸️ ${channelUrl}`
+      ` 🎄 *\`CANAL OFICIAL\`* 🎅`,
+      `❄️ ${channelUrl}`
     ].join("\n")
 
     const thumbBuffer = await getBufferFromUrl(bannerUrl).catch(() => null)
@@ -129,31 +129,31 @@ let handler = async (m, { conn, usedPrefix }) => {
     const sections = [
       {
         title: "👑 MAESTRO SUPREMO (OWNER)",
-        highlight_label: "🎃",
+        highlight_label: "🎄",
         rows: [
-          { title: "Menú Owner", description: "Comandos exclusivos del Maestro de las Sombras", id: `${usedPrefix}menuowner` }
+          { title: "Menú Owner", description: "Comandos exclusivos del Creador", id: `${usedPrefix}menuowner` }
         ]
       },
       {
-        title: "🎃 RITUALES Y CATEGORÍAS 🦇",
+        title: "🎄 COMANDOS Y CATEGORÍAS 🎅",
         highlight_label: "🕯️",
         rows: [
-          { title: "Menú Grupos", description: "Comandos para gobernar círculos y grupos", id: `${usedPrefix}menugrupo` },
-          { title: "Menú Descargas", description: "Extraer tesoros multimedia de la cripta", id: `${usedPrefix}menudescargas` },
-          { title: "Menú Fun", description: "Entretenimiento y juegos de sombras", id: `${usedPrefix}menufun` },
-          { title: "Menú Gacha", description: "Invocación de espíritus y personajes", id: `${usedPrefix}menugacha` },
-          { title: "Menú IA", description: "Oráculo e inteligencias arcanas", id: `${usedPrefix}menuia` },
-          { title: "Menú Herramientas", description: "Artefactos y utilidades oscuras", id: `${usedPrefix}menuherramientas` },
-          { title: "Menú Anime", description: "Manifestaciones del plano anime", id: `${usedPrefix}menuanime` }
+          { title: "Menú Grupos", description: "Comandos para administración de grupos", id: `${usedPrefix}menugrupo` },
+          { title: "Menú Descargas", description: "Descargar multimedia y contenido", id: `${usedPrefix}menudescargas` },
+          { title: "Menú Fun", description: "Entretenimiento y juegos divertidos", id: `${usedPrefix}menufun` },
+          { title: "Menú Gacha", description: "Obtención de personajes y waifus", id: `${usedPrefix}menugacha` },
+          { title: "Menú IA", description: "Asistentes e Inteligencia Artificial", id: `${usedPrefix}menuia` },
+          { title: "Menú Herramientas", description: "Herramientas y utilidades", id: `${usedPrefix}menuherramientas` },
+          { title: "Menú Anime", description: "Imágenes y comandos de anime", id: `${usedPrefix}menuanime` }
         ]
       }
     ]
 
     const nativeFlowPayload = {
-      body: { text: `🎃 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • ${botNameToShow} 🦇` },
+      body: { text: `🎄 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • ${botNameToShow} 🎅` },
       footer: { text: menuText },
       header: media ? {
-        title: `🎃 ${botNameToShow} 🦇`,
+        title: `🎄 ${botNameToShow} 🎅`,
         subtitle: `👤 ${name} • ⏱ ${uptime}`,
         hasMediaAttachment: true,
         imageMessage: media.imageMessage

@@ -4,12 +4,12 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
 
     if (!text) {
         let helpMsg =
-        `🎃🧠 *Oráculo Arcano de Halloween (GPT)* 🦇\n\n` +
-        `❖ *Invocación:*\n` +
+        `🎄🧠 *Asistente Inteligente Navideño (GPT)* 🎅\n\n` +
+        `❖ *Modo de uso:*\n` +
         `Escribe tu pregunta o conjuro después del comando.\n\n` +
         `❖ *Ejemplos:*\n` +
-        `▸ ${usedPrefix + command} Cuéntame una historia de terror en el aquelarre\n` +
-        `▸ ${usedPrefix + command} Escríbeme un código para una página web oscura\n` +
+        `▸ ${usedPrefix + command} Cuéntame un cuento navideño de las sombras\n` +
+        `▸ ${usedPrefix + command} Escríbeme un código para una felicitación navideña\n` +
         `▸ ${usedPrefix + command} ¿Cuál es el significado de las sombras?`
 
         return conn.sendMessage(m.chat, { text: helpMsg }, { quoted: m })
@@ -19,15 +19,15 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
         await conn.sendPresenceUpdate('composing', m.chat)
 
         try {
-            await conn.sendMessage(m.chat, { react: { text: '🎃', key: m.key } })
+            await conn.sendMessage(m.chat, { react: { text: '🎄', key: m.key } })
         } catch (e) {}
 
         let username = m.pushName || "contratista"
         let systemPrompt = `
-        Eres un sabio arcano y asistente sombrío de Shadow Garden en temática de Halloween.
-        Tu nombre: ChatGPT Shadow Halloween.
+        Eres un sabio asistente de Shadow Garden en temática Navideña.
+        Tu nombre: ChatGPT Shadow Navidad.
         El contratista que te habla se llama: ${username}.
-        Responde en español con un tono misterioso, elocuente, sabio y útil.
+        Responde en español con un tono festivo, elocuente, sabio, mágico y útil.
         `.trim()
 
         let apiUrl = `https://text.pollinations.ai/${encodeURIComponent(text)}?model=openai&system=${encodeURIComponent(systemPrompt)}`

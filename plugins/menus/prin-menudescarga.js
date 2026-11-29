@@ -2,13 +2,13 @@ import { prepareWAMessageMedia, generateWAMessageFromContent } from "@whiskeysoc
 import fetch from "node-fetch";
 
 let handler = async (m, { conn, usedPrefix }) => {
-    await m.react('🎃')
+    await m.react('🎄')
     const delay = ms => new Promise(res => setTimeout(res, ms))
 
-    let after = '🎃 ღ𝐒𝐇𝐀𝐃𝐎𝐖-𝐁𝐎𝐓-𝐌𝐃 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍༻๖ۣۜ 🦇'
+    let after = '🎄 ღ𝐒𝐇𝐀𝐃𝐎𝐖-𝐁𝐎𝐓-𝐌𝐃 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍༻๖ۣۜ 🎅'
     let user = global.db.data.users[m.sender]
     let nombre = await conn.getName(m.sender)
-    let registrado = user?.registered ? '🎃 Sí (Pacto sellado)' : '❌ No'
+    let registrado = user?.registered ? '🎄 Sí (Registrado)' : '❌ No'
     let limite = user?.limit || 0
     let totalreg = Object.keys(global.db.data.users).length
     let groupsCount = Object.values(conn.chats).filter(v => v.id.endsWith('@g.us')).length
@@ -22,10 +22,10 @@ let handler = async (m, { conn, usedPrefix }) => {
     }
 
     let infoUser = `
-🎃 ʜᴏʟᴀ, ${nombre} 🦇
-*« Las sombras del aquelarre te dan la bienvenida... »* 🕯️
+🎄 ʜᴏʟᴀ, ${nombre} 🎅
+*« La magia de Shadow Garden te desea Feliz Navidad... »* ❄️
 
-*乂 🎃 ɪɴꜰᴏ ᴅᴇʟ ᴄᴏɴᴛʀᴀᴛɪꜱᴛᴀ 🦇*
+*乂 🎄 ɪɴꜰᴏ ᴅᴇʟ ᴜꜱᴜᴀʀɪᴏ 🎅*
 ┌  ◦ ᴇꜱᴛᴀᴅᴏ: ᴜꜱᴜᴀʀɪᴏ 🕯️
 │  ◦ ʀᴇɢɪꜱᴛʀᴀᴅᴏ: ${registrado}
 └  ◦ ʟíᴍɪᴛᴇ: ${limite} 🩸
@@ -40,22 +40,22 @@ let handler = async (m, { conn, usedPrefix }) => {
 `.trim()
 
     let listaDescargas = `
-*╭──* 🎃 \`DESCARGAS DE LA CRIPTA\` *🦇*
-*│ 🕸️* ${usedPrefix}anime <nombre> 
-*│ 🕸️* ${usedPrefix}apk
-*│ 🕸️* ${usedPrefix}facebook
-*│ 🕸️* ${usedPrefix}fb
-*│ 🕸️* ${usedPrefix}instagram
-*│ 🕸️* ${usedPrefix}ig
-*│ 🕸️* ${usedPrefix}mediafire
-*│ 🕸️* ${usedPrefix}play
-*│ 🕸️* ${usedPrefix}mp3doc
-*│ 🕸️* ${usedPrefix}ytmp3doc
-*│ 🕸️* ${usedPrefix}mp4doc
-*│ 🕸️* ${usedPrefix}ytmp4doc
-*│ 🕸️* ${usedPrefix}spotify *<nombre|url>*
-*│ 🕸️* ${usedPrefix}tiktok
-*│ 🕸️* ${usedPrefix}wallpaper
+*╭──* 🎄 \`DESCARGAS NAVIDEÑAS\` *🎅*
+*│ ❄️* ${usedPrefix}anime <nombre> 
+*│ ❄️* ${usedPrefix}apk
+*│ ❄️* ${usedPrefix}facebook
+*│ ❄️* ${usedPrefix}fb
+*│ ❄️* ${usedPrefix}instagram
+*│ ❄️* ${usedPrefix}ig
+*│ ❄️* ${usedPrefix}mediafire
+*│ ❄️* ${usedPrefix}play
+*│ ❄️* ${usedPrefix}mp3doc
+*│ ❄️* ${usedPrefix}ytmp3doc
+*│ ❄️* ${usedPrefix}mp4doc
+*│ ❄️* ${usedPrefix}ytmp4doc
+*│ ❄️* ${usedPrefix}spotify *<nombre|url>*
+*│ ❄️* ${usedPrefix}tiktok
+*│ ❄️* ${usedPrefix}wallpaper
 *╰─────────────╯*
 `.trim()
 
@@ -89,19 +89,19 @@ let handler = async (m, { conn, usedPrefix }) => {
                         imageMessage: media.imageMessage 
                     } : undefined,
                     body: { text: finalMenu },
-                    footer: { text: "🎃 ღ𝐒𝐇𝐀𝐃𝐎𝐖-𝐁𝐎𝐓-𝐌𝐃 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍༻๖ۣۜ 🦇" },
+                    footer: { text: "🎄 ღ𝐒𝐇𝐀𝐃𝐎𝐖-𝐁𝐎𝐓-𝐌𝐃 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍༻๖ۣۜ 🎅" },
                     nativeFlowMessage: {
                         buttons: [
                             {
                                 name: "single_select",
                                 buttonParamsJson: JSON.stringify({
-                                    title: "🎃 Select Menu 🦇",
+                                    title: "🎄 Select Menu 🎅",
                                     sections: [
                                         {
-                                            title: "🎃 SHADOW-BOT MD 🦇",
-                                            highlight_label: "HALLOWEEN",
+                                            title: "🎄 SHADOW-BOT MD 🎅",
+                                            highlight_label: "NAVIDAD",
                                             rows: [
-                                                { header: "🎃 Todo", title: "📜 Menú Completo", description: "Ver todos los comandos de la noche", id: `${usedPrefix}allmenu` }
+                                                { header: "🎄 Todo", title: "📜 Menú Completo", description: "Ver todos los comandos navideños", id: `${usedPrefix}allmenu` }
                                             ]
                                         }
                                     ]
@@ -112,8 +112,8 @@ let handler = async (m, { conn, usedPrefix }) => {
                             bottom_sheet: {
                                 in_thread_buttons_limit: 1,
                                 divider_indices: [],
-                                list_title: "🎃 Select Menu 🦇",
-                                button_title: "🎃 ᴍᴇɴᴜ ʟɪsᴛ 🦇"
+                                list_title: "🎄 Select Menu 🎅",
+                                button_title: "🎄 ᴍᴇɴᴜ ʟɪsᴛ 🎅"
                             }
                         })
                     },

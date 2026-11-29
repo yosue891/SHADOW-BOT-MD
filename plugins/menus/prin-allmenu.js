@@ -58,26 +58,26 @@ let handler = async (m, { conn, usedPrefix, __dirname, participants }) => {
     let pais = phone.getRegionCode() || 'Dominio Desconocido'
 
     let tags = {
-      info: 'INFO DE LA SOMBRA',
-      main: 'ESTADO DEL CÓDIGO',
-      anime: 'ANIME DE PESADILLA',
-      menu: 'MENÚS Y RITUALES',
-      search: 'BÚSQUEDAS ESOTÉRICAS',
-      descargas: 'DESCARGAS DE LA CRIPTA',
-      socket: 'CONEXIONES ESPECTRALES',
-      rg: 'PERFIL DEL CONTRATISTA',
-      fun: 'JUEGOS EMBRUJADOS',
-      rpg: 'ECONOMÍA DEL INFRAMUNDO',
-      gacha: 'INVOCACIÓN DE ESPÍRITUS',
-      game: 'JUEGOS ARCANOS',
-      grupos: 'CÍRCULOS Y AQUELARRES',
-      nable: 'SELLOS ON / OFF',
-      ia: 'INTELIGENCIA ARCANA',
-      stalk: 'OJO DE LA SOMBRA',
-      maker: 'ALQUIMIA VISUAL',
-      tools: 'HERRAMIENTAS OSCURAS',
-      sticker: 'SELLOS ARCANOS',
-      owner: 'MAESTRO DE LA NOCHE',
+      info: 'INFORMACIÓN DEL BOT',
+      main: 'ESTADO Y SISTEMA',
+      anime: 'ANIME NAVIDEÑO',
+      menu: 'MENÚS PRINCIPALES',
+      search: 'BÚSQUEDAS EN LÍNEA',
+      descargas: 'DESCARGAS NAVIDEÑAS',
+      socket: 'CONEXIONES Y SUB-BOTS',
+      rg: 'REGISTRO DE USUARIOS',
+      fun: 'JUEGOS Y DIVERSIÓN',
+      rpg: 'ECONOMÍA NAVIDEÑA',
+      gacha: 'PERSONAJES & GACHA',
+      game: 'MINIJUEGOS',
+      grupos: 'COMANDOS DE GRUPOS',
+      nable: 'ACTIVAR / DESACTIVAR',
+      ia: 'INTELIGENCIA ARTIFICIAL',
+      stalk: 'BÚSQUEDAS Y PERFILES',
+      maker: 'EDICIÓN Y LOGOS',
+      tools: 'HERRAMIENTAS & UTILIDADES',
+      sticker: 'STICKERS Y SELLOS',
+      owner: 'COMANDOS DEL CREADOR',
       nsfw: 'ZONA RESTRINGIDA (+18)'
     }
 
@@ -92,10 +92,10 @@ let handler = async (m, { conn, usedPrefix, __dirname, participants }) => {
     for (let tag in tags) {
       let comandos = commands
         .filter(cmd => cmd.tags.includes(tag))
-        .map(cmd => cmd.help.map(e => `*│ 🕸️*  ${usedPrefix}${e}`).join('\n'))
+        .map(cmd => cmd.help.map(e => `*│ ❄️*  ${usedPrefix}${e}`).join('\n'))
         .join('\n')
       if (comandos) {
-        menuTexto += `\n*╭──* 🎃 \`${tags[tag]}\` *🦇*
+        menuTexto += `\n*╭──* 🎄 \`${tags[tag]}\` *🎅*
 ${comandos}
 *╰─────────────╯*\n`
       }
@@ -103,28 +103,28 @@ ${comandos}
 
     let date = `${dia}, ${fechaTxt}, ${hora}`
     let infoUser = `
-🎃 *¡BIENVENIDO A SHADOW GARDEN!* 🦇
-_« En la noche de Halloween, las sombras bailan bajo la luna »_ 🕯️
+🎄 *¡BIENVENIDO A SHADOW GARDEN!* 🎅
+_« En la noche de Navidad, las sombras bailan bajo la luna »_ 🕯️
 
-🕸️ *Contratista:* ${name}
+❄️ *Usuario:* ${name}
 
-*╭── 🎃 ɪɴꜰᴏ ᴅᴇ ʟᴀ ꜱᴏᴍʙʀᴀ 🦇 ──╮*
+*╭── 🎄 ɪɴꜰᴏ ᴅᴇʟ ʙᴏᴛ 🎅 ──╮*
 │
-│ 🦇 *Líder:* ${conn.user?.name || 'Lord Shadow'}
-│ 🕸️ *Rango:* ${(conn.user.jid == global.conn.user.jid ? 'Núcleo Supremo' : 'Unidad Espectral')}
-│ 🎃 *Hechizos:* ${totalCommands}
+│ 🎅 *Líder:* ${conn.user?.name || 'Lord Shadow'}
+│ 🕸️ *Rango:* ${(conn.user.jid == global.conn.user.jid ? 'Bot Principal' : 'Sub-Bot')}
+│ 🎄 *Comandos:* ${totalCommands}
 │ ⏳ *Actividad:* ${uptime}
 │ 🏰 *Dominio:* ${pais}
-│ 👻 *Almas:* ${totalreg}
-│ ⚰️ *Aquelarres:* ${groupsCount}
-│ 🌘 *Hora de brujas:* ${date}
+│ 👻 *Usuarios:* ${totalreg}
+│ ⚰️ *Grupos:* ${groupsCount}
+│ 🌘 *Fecha y Hora:* ${date}
 │
 *╰────────────────────╯*
 
 ${readMore}
-乂 🎃 𝐑𝐈𝐓𝐔𝐀𝐋𝐄𝐒 𝐘 𝐂𝐎𝐌𝐀𝐍𝐃𝐎𝐒 𝐃𝐄 𝐋𝐀 𝐒𝐎𝐌𝐁𝐑𝐀 🦇 乂\n`.trim()
+乂 🎄 𝐋𝐈𝐒𝐓𝐀 𝐃𝐄 𝐂𝐎𝐌𝐀𝐍𝐃𝐎𝐒 𝐍𝐀𝐕𝐈𝐃𝐄Ñ𝐎𝐒 🎅 乂\n`.trim()
 
-    await m.react('🎃')
+    await m.react('🎄')
 
     const finalBanner = getNextBanner()
     const isVideo = true
@@ -189,7 +189,7 @@ ${readMore}
                     {
                       name: 'cta_url',
                       buttonParamsJson: JSON.stringify({
-                        display_text: '🎃 Canal Oficial 🦇',
+                        display_text: '🎄 Canal Oficial 🎅',
                         url: global.channel || 'https://whatsapp.com',
                         has_multiple_buttons: true
                       })

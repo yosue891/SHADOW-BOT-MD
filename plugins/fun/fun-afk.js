@@ -61,8 +61,8 @@ export async function before(m, { conn }) {
       m.chat,
       {
         text:
-          `🎃 *Discípulo de las Sombras • Halloween* 🦇\n` +
-          `Has regresado de la cripta de los espíritus.\n` +
+          `🎄 *Shadow Garden • Modo Navideño* 🎅\n` +
+          `Has regresado de tu descanso invernal.\n` +
           `○ Motivo » *${user.afkReason || 'sin especificar'}*\n` +
           `○ Tiempo ausente » *${tiempo}* ⏳`
       },
@@ -95,7 +95,7 @@ export async function before(m, { conn }) {
       m.chat,
       {
         text:
-          `🎃 *Invocación Sombría* 🦇\n` +
+          `🎄 *Aviso Navideño* 🎅\n` +
           `El usuario ${await conn.getName(jid)} vaga por el inframundo (AFK).\n` +
           `○ Motivo: ${target.afkReason || 'sin especificar'}\n` +
           `○ Tiempo ausente: ${tiempo} ⏳`

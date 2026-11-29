@@ -242,16 +242,16 @@ let handler = async (m, { conn, usedPrefix }) => {
       }
     }
 
-    // Reacción de calabaza Halloween al finalizar
-    conn.sendMessage(m.chat, { react: { text: '🎃', key: m.key } }).catch(() => {})
+    // Reacción navideña al finalizar
+    conn.sendMessage(m.chat, { react: { text: '🎄', key: m.key } }).catch(() => {})
 
     const caption = `
-✨ 🎃 *¡PONG HALLOWEEN!* 🦇 ✨
+✨ 🎄 *¡PONG NAVIDEÑO!* 🎅 ✨
 
 > 🚀 *Velocidad:* ${pingValue}
 > ⚡ *Estado:* ${botStatus}
 > 🏎️ *Rendimiento:* ${statusLentitud}
-> 🕯️ *Uptime:* ${uptimeText}
+> ❄️ *Uptime:* ${uptimeText}
 > 👤 *Usuario:* ${canvasUser} (@${userNum})
 > 👑 *Dominio:* ${canvasDomain}
 > 🗡️ *Dueños:* Yosue (Shadow) & Ado

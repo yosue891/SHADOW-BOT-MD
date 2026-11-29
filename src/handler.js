@@ -531,14 +531,14 @@ export async function handler(chatUpdate) {
 
         if (chat.isBanned && !isMods && name !== "group-banchat.js") {
             if (!chat.primaryBot || isCurrentBotPrimary(chat.primaryBot, this)) {
-                await this.reply(m.chat, `🎃🦇 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ El bot *${settings.botname}* descansa en la cripta de este grupo.\n\n> ✦ Un *administrador* puede despertarlo con:\n> » *${usedPrefix}bot on* 🕯️`, m);
+                await this.reply(m.chat, `🎄❄️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ El bot *${settings.botname}* descansa bajo la nieve en este grupo.\n\n> ✦ Un *administrador* puede activarlo con:\n> » *${usedPrefix}bot on* 🎅`, m);
                 return;
             }
         }
 
         if (user.banned && !isMods && m.text) {
             if (!chat.primaryBot || isCurrentBotPrimary(chat.primaryBot, this)) {
-                await this.reply(m.chat, `🎃⚰️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ Tu alma ha sido desterrada, no puedes usar rituales en este bot.\n\n> ● *Razón ›* ${user.bannedReason}\n\n> 🦇 Si tienes pruebas de que es una confusión, contacta a un líder de la noche.`, m);
+                await this.reply(m.chat, `🎅❄️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ Estás en la lista de carbón (baneado), no puedes usar comandos en este bot.\n\n> ● *Razón ›* ${user.bannedReason}\n\n> 🎄 Si tienes pruebas de que es una confusión, contacta al creador.`, m);
                 return;
             }
         }
@@ -611,11 +611,11 @@ export async function handler(chatUpdate) {
 
         if (plugin.coin && isNumber(plugin.coin) && plugin.coin > 0) {
             if (user.coin < plugin.coin) {
-                await this.reply(m.chat, `> 🎃 🪙 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ No posees suficientes *${global.currency}* para este ritual.\n> » Necesitas: *${plugin.coin}* | Tu cofre: *${user.coin}* 🦇`, m);
+                await this.reply(m.chat, `> 🎄 🪙 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ No posees suficientes *${global.currency}* para este comando navideño.\n> » Necesitas: *${plugin.coin}* | Tu cofre: *${user.coin}* 🎅`, m);
                 continue;
             }
             user.coin -= plugin.coin;
-            await this.reply(m.chat, `> 🎃 🪙 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 ]* Se ofrendaron *${plugin.coin} ${global.currency}* por invocar *${usedPrefix}${command}*.\n> » *_Saldo restante: ${user.coin} ${global.currency}._* 🦇`, m);
+            await this.reply(m.chat, `> 🎄 🪙 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 ]* Se usaron *${plugin.coin} ${global.currency}* para ejecutar *${usedPrefix}${command}*.\n> » *_Saldo restante: ${user.coin} ${global.currency}._* ❄️`, m);
         }
 
         commandHandled = true;
@@ -694,7 +694,7 @@ export async function handler(chatUpdate) {
             m.error = err;
             console.error(err);
             try {
-                await this.reply(m.chat, `🎃🦇 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ Una perturbación en las sombras impidió invocar *${usedPrefix}${command}*.\n> 🕸️ Detalle: ${err?.message || 'Fallo interno en el aquelarre.'}`, m);
+                await this.reply(m.chat, `🎄❄️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ Una ventisca mágica impidió ejecutar *${usedPrefix}${command}*.\n> 🎁 Detalle: ${err?.message || 'Fallo interno en el sistema navideño.'}`, m);
             } catch (replyError) {
                 console.error('No se pudo enviar el error del comando:', replyError);
             }
@@ -707,17 +707,17 @@ export async function handler(chatUpdate) {
 
 global.dfail = (type, m, conn) => {
     const msg = {
-        rowner: `> 🎃 ⚰️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ El ritual *${global.comando}* está sellado solo para el Maestro Supremo de las sombras. 🦇`,
-        owner: `> 🎃 ⚰️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ El comando *${global.comando}* solo puede ser ejecutado por los arquitectos de la sombra. 🦇`,
-        mods: `> 🎃 🕯️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ El comando *${global.comando}* requiere el rango de Moderador del Aquelarre. 🕸️`,
-        premium: `> 🎃 🩸 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ El pacto de *${global.comando}* está reservado únicamente para usuarios con sello Premium. 🦇`,
-        group: `> 🎃 🏰 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ Este ritual *${global.comando}* solo puede manifestarse dentro de un Círculo de Sombras (Grupo). 🕸️`,
-        private: `> 🎃 🌑 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ Este susurro *${global.comando}* debe realizarse en las sombras del chat privado. 🦇`,
-        admin: `> 🎃 ⚔️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ Solo los Administradores del aquelarre pueden invocar *${global.comando}*. 🕸️`,
-        botAdmin: `> 🎃 💀 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ Para desatar el poder de *${global.comando}*, la Sombra debe tener permisos de Administrador en el grupo. 🦇`,
-        restrict: `> 🎃 🚫 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍 ]*\n> ☾ Esta técnica oscura se encuentra sellada actualmente por el pacto de Halloween. 🕯️`
+        rowner: `> 🎄 🎅 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ El comando *${global.comando}* está reservado solo para el Creador Supremo. ⭐`,
+        owner: `> 🎄 🎅 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ El comando *${global.comando}* solo puede ser ejecutado por los dueños del bot. ❄️`,
+        mods: `> 🎄 ⛄ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ El comando *${global.comando}* requiere el rango de Moderador Navideño. ✨`,
+        premium: `> 🎄 🎁 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ El regalo de *${global.comando}* está reservado únicamente para usuarios Premium. ⭐`,
+        group: `> 🎄 🏰 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ Este comando *${global.comando}* solo puede usarse dentro de un Grupo Navideño. ❄️`,
+        private: `> 🎄 ✉️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ Este comando *${global.comando}* debe realizarse en el chat privado. 🎅`,
+        admin: `> 🎄 ⚔️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ Solo los Administradores del grupo pueden usar *${global.comando}*. ❄️`,
+        botAdmin: `> 🎄 🛡️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ Para entregar la magia de *${global.comando}*, el bot debe ser Administrador del grupo. 🎅`,
+        restrict: `> 🎄 🚫 *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ Esta función se encuentra temporalmente desactivada en la temporada navideña. 🎁`
     }[type];
-    if (msg) return conn.reply(m.chat, msg, m).then(() => m.react('🎃'));
+    if (msg) return conn.reply(m.chat, msg, m).then(() => m.react('🎄'));
 };
 
 export async function participantsUpdate({ id, participants, action, author }) {

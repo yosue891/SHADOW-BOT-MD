@@ -3,24 +3,24 @@ let handlerUnreg = async (m, { conn }) => {
   const pp = await conn.profilePictureUrl(m.sender, 'image').catch(() => 'https://raw.githubusercontent.com/Andresv27728/dtbs/main/shadow.jpg')
 
   if (!user.registered) {
-    return m.reply('『🎃⚠️』 No tienes ningún pacto sombrío activo en el aquelarre...')
+    return m.reply('『🎄⚠️』 No tienes ningún registro activo en el bot...')
   }
 
-  await m.react('🕯️')
+  await m.react('❄️')
 
   user.registered = false
   user.name = ''
   user.age = 0
 
   await conn.sendMessage(m.chat, {
-    text: `『🎃💀』 El sello arcano ha sido roto...\n\n🦇 La sombra se disuelve en la noche eterna de Halloween.`
+    text: `『🎄❄️』 Tu registro ha sido anulado...\n\n🎅 Tus datos han sido eliminados del registro navideño.`
   }, { quoted: m })
 
   await conn.sendMessage(m.chat, {
     document: { url: 'https://files.catbox.moe/4vjomv.jpg' },
     mimetype: 'application/pdf',
-    fileName: '🎃 Pacto Roto de Ultratumba 🦇',
-    caption: '『📜🕯️』 El pergamino del pacto ha sido consumido por el fuego fatuo...'
+    fileName: '🎄 Registro Anulado 🎅',
+    caption: '『📜❄️』 El registro ha sido eliminado correctamente...'
   }, { quoted: m })
 }
 

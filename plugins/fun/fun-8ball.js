@@ -1,22 +1,22 @@
 let handler = async (m, { args, text, usedPrefix, command }) => {
-  if (!text) return m.reply(`🎃🦇 *Oráculo de Ultratumba del Destino* 🦇🎃\n\nUsa el comando así:\n${usedPrefix}${command} ¿seré millonario?\n\nHaz tu pregunta y los espíritus de Halloween responderán...`)
+  if (!text) return m.reply(`🎄🎅 *Bola Mágica Navideña del Destino* 🎅🎄\n\nUsa el comando así:\n${usedPrefix}${command} ¿seré millonario?\n\nHaz tu pregunta y la magia de la Navidad responderá...`)
 
-  await m.react('🎃')
+  await m.react('🎄')
 
   const pregunta = text.toLowerCase()
-  let respuesta = Math.random() < 0.5 ? '🎃✨ Sí, los espíritus de las sombras lo confirman...' : '🌑🕸️ No, el destino se oculta en la noche de brujas...'
+  let respuesta = Math.random() < 0.5 ? '🎄✨ Sí, la magia navideña lo confirma...' : '🌑🕸️ No, el destino dice que no en esta Navidad...'
 
   if (pregunta.includes('gay') || pregunta.includes('homo') || pregunta.includes('bisexual')) {
-    respuesta = '🦇🕯️ Sí, las brujas y estrellas confirman tu camino...'
+    respuesta = '🎅🕯️ Sí, las estrellas navideñas confirman tu camino...'
   } else if (pregunta.includes('hetero') || pregunta.includes('heterosexual')) {
-    respuesta = '🕯️🎃 No, las sombras niegan ese camino...'
+    respuesta = '🕯️🎄 No, el frío destino niega ese camino...'
   }
 
   await m.reply(
 `🎭 *Pregunta ritual:* ${text}
-🎃🔮 *Respuesta del Oráculo:* ${respuesta}
+🎄🔮 *Respuesta del Oráculo:* ${respuesta}
 
-🦇✨ *El aquelarre de Shadow Garden observa en silencio...*`
+🎅✨ *Shadow Garden te desea una mágica Navidad...*`
   )
 }
 

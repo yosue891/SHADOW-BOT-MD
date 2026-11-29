@@ -31,7 +31,7 @@ test('i18n: translation activation and switching language', async () => {
 })
 
 test('i18n: unstyleFancyText strips mathematical bold and small caps', () => {
-  const styled = '🎃 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 🦇 ┌ ◦ ᴇꜱᴛᴀᴅᴏ: ᴜꜱᴜᴀʀɪᴏ 🕯️ └ ◦ ʟíᴍɪᴛᴇ: 𝟐𝟎 🩸'
+  const styled = '🎄 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 🎅 ┌ ◦ ᴇꜱᴛᴀᴅᴏ: ᴜꜱᴜᴀʀɪᴏ ❄️ └ ◦ ʟíᴍɪᴛᴇ: 𝟐𝟎 🎁'
   const unstyled = unstyleFancyText(styled)
   assert.ok(unstyled.includes('SHADOW GARDEN'), 'Must unstyle math bold to plain text')
   assert.ok(unstyled.includes('estado: usuario'), 'Must unstyle small caps to plain text')
