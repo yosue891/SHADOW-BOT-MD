@@ -309,6 +309,104 @@ async function obtenerDuracionMedia(bufferMedia) {
 	}
 }
 
+async function ejecutarFfmpegConFallbackColorSpace(ffmpegBin, rutaEntrada, rutaSalida, vf, tiempoLimite, esVideo) {
+	const dirTmp = join(process.cwd(), './tmp')
+	const nombreFixed = `fixed_${Date.now()}_${Math.random().toString(36).substring(2, 6)}.mp4`
+	const rutaFixed = join(dirTmp, nombreFixed)
+
+	const construirArgs = (archivoIn) => esVideo
+		? ['-y', '-i', archivoIn, '-t', String(tiempoLimite), '-an', '-vf', vf, '-loop', '0', '-q:v', '30', '-lossless', '0', '-compression_level', '4', rutaSalida]
+		: ['-y', '-i', archivoIn, '-an', '-vf', vf, '-loop', '0', rutaSalida]
+
+	try {
+		try {
+			await execFileAsync(ffmpegBin, construirArgs(rutaEntrada))
+			return
+		} catch (errPrim) {
+			const errStr = (errPrim?.stderr || errPrim?.stdout || errPrim?.message || '').toString()
+			const esColorSpace = /invalid color space|reinitializing filters|error code: -22/i.test(errStr)
+
+			if (!esVideo || !esColorSpace) {
+				throw errPrim
+			}
+
+			// Intento 1: Reescribir bitstream H.264 para eliminar color_space=reserved sin re-codificar
+			let fixedOk = false
+			try {
+				await execFileAsync(ffmpegBin, [
+					'-y',
+					'-i', rutaEntrada,
+					'-c', 'copy',
+					'-bsf:v', 'h264_metadata=matrix_coefficients=1:transfer_characteristics=1:colour_primaries=1',
+					rutaFixed
+				])
+				const st = await fs.stat(rutaFixed).catch(() => null)
+				if (st && st.size > 1000) {
+					await execFileAsync(ffmpegBin, construirArgs(rutaFixed))
+					fixedOk = true
+				}
+			} catch {}
+
+			// Intento 2: Reescribir bitstream HEVC (H.265)
+			if (!fixedOk) {
+				try {
+					await execFileAsync(ffmpegBin, [
+						'-y',
+						'-i', rutaEntrada,
+						'-c', 'copy',
+						'-bsf:v', 'hevc_metadata=matrix_coefficients=1:transfer_characteristics=1:colour_primaries=1',
+						rutaFixed
+					])
+					const st = await fs.stat(rutaFixed).catch(() => null)
+					if (st && st.size > 1000) {
+						await execFileAsync(ffmpegBin, construirArgs(rutaFixed))
+						fixedOk = true
+					}
+				} catch {}
+			}
+
+			// Intento 3: Utilizar binario estático de @ffmpeg-installer/ffmpeg (FFmpeg 4.x no tiene el bloqueo estricto de colores de FFmpeg 7)
+			if (!fixedOk) {
+				try {
+					const installer = await import('@ffmpeg-installer/ffmpeg')
+					const fallbackBin = installer?.default?.path || installer?.path
+					if (fallbackBin && fallbackBin !== ffmpegBin) {
+						await execFileAsync(fallbackBin, construirArgs(rutaEntrada))
+						fixedOk = true
+					}
+				} catch {}
+			}
+
+			// Intento 4: Normalización forzada con re-encoding ligero
+			if (!fixedOk) {
+				try {
+					await execFileAsync(ffmpegBin, [
+						'-y',
+						'-i', rutaEntrada,
+						'-t', String(tiempoLimite),
+						'-c:v', 'libx264',
+						'-preset', 'ultrafast',
+						'-pix_fmt', 'yuv420p',
+						'-colorspace', 'bt709',
+						'-color_primaries', 'bt709',
+						'-color_trc', 'bt709',
+						'-an',
+						rutaFixed
+					])
+					await execFileAsync(ffmpegBin, construirArgs(rutaFixed))
+					fixedOk = true
+				} catch {}
+			}
+
+			if (!fixedOk) {
+				throw errPrim
+			}
+		}
+	} finally {
+		await fs.unlink(rutaFixed).catch(() => {})
+	}
+}
+
 async function convertirMediaParaSticker(bufferMedia, esVideo = false, style = 'normal', duracionSegundos = null) {
 	const dirTmp = join(process.cwd(), './tmp')
 	await fs.mkdir(dirTmp, { recursive: true })
@@ -333,32 +431,25 @@ async function convertirMediaParaSticker(bufferMedia, esVideo = false, style = '
 		}
 
 		const vf = construirFiltroSticker(esVideo, style, 512, fpsBase)
-		const cmdArgs = esVideo
-			? ['-y', '-i', rutaEntrada, '-t', String(tiempoLimite), '-an', '-vf', vf, '-loop', '0', '-q:v', '30', '-lossless', '0', '-compression_level', '4', '-vsync', '0', rutaSalida]
-			: ['-y', '-i', rutaEntrada, '-an', '-vf', vf, '-loop', '0', '-vsync', '0', rutaSalida]
-
-		await execFileAsync(ffmpegBin, cmdArgs)
+		await ejecutarFfmpegConFallbackColorSpace(ffmpegBin, rutaEntrada, rutaSalida, vf, tiempoLimite, esVideo)
 
 		if (esVideo) {
 			let stats = await fs.stat(rutaSalida).catch(() => null)
 			if (stats && stats.size > 950 * 1024) {
 				const fpsF1 = Math.max(3, fpsBase - 2)
 				const fallbackVf1 = construirFiltroSticker(true, style, 384, fpsF1)
-				const fallbackArgs1 = ['-y', '-i', rutaEntrada, '-t', String(tiempoLimite), '-an', '-vf', fallbackVf1, '-loop', '0', '-q:v', '20', '-lossless', '0', '-compression_level', '4', '-vsync', '0', rutaSalida]
-				await execFileAsync(ffmpegBin, fallbackArgs1).catch(() => {})
+				await ejecutarFfmpegConFallbackColorSpace(ffmpegBin, rutaEntrada, rutaSalida, fallbackVf1, tiempoLimite, true).catch(() => {})
 
 				stats = await fs.stat(rutaSalida).catch(() => null)
 				if (stats && stats.size > 950 * 1024) {
 					const fpsF2 = Math.max(2, fpsBase - 3)
 					const fallbackVf2 = construirFiltroSticker(true, style, 288, fpsF2)
-					const fallbackArgs2 = ['-y', '-i', rutaEntrada, '-t', String(tiempoLimite), '-an', '-vf', fallbackVf2, '-loop', '0', '-q:v', '15', '-lossless', '0', '-compression_level', '4', '-vsync', '0', rutaSalida]
-					await execFileAsync(ffmpegBin, fallbackArgs2).catch(() => {})
+					await ejecutarFfmpegConFallbackColorSpace(ffmpegBin, rutaEntrada, rutaSalida, fallbackVf2, tiempoLimite, true).catch(() => {})
 
 					stats = await fs.stat(rutaSalida).catch(() => null)
 					if (stats && stats.size > 950 * 1024) {
 						const fallbackVf3 = construirFiltroSticker(true, style, 240, 2)
-						const fallbackArgs3 = ['-y', '-i', rutaEntrada, '-t', String(tiempoLimite), '-an', '-vf', fallbackVf3, '-loop', '0', '-q:v', '10', '-lossless', '0', '-compression_level', '4', '-vsync', '0', rutaSalida]
-						await execFileAsync(ffmpegBin, fallbackArgs3).catch(() => {})
+						await ejecutarFfmpegConFallbackColorSpace(ffmpegBin, rutaEntrada, rutaSalida, fallbackVf3, tiempoLimite, true).catch(() => {})
 					}
 				}
 			}
@@ -384,6 +475,7 @@ async function convertirAudioParaSticker(bufferAudio, duracionSugerida = 60) {
 		await fs.writeFile(rutaEntrada, bufferAudio)
 		const ffmpegBin = await obtenerRutaFfmpeg()
 
+		let audioBuf = null
 		try {
 			await execFileAsync(ffmpegBin, [
 				'-y',
@@ -401,9 +493,11 @@ async function convertirAudioParaSticker(bufferAudio, duracionSugerida = 60) {
 			])
 			const stats = await fs.stat(rutaSalida).catch(() => null)
 			if (stats && stats.size > 200) {
-				return await fs.readFile(rutaSalida)
+				audioBuf = await fs.readFile(rutaSalida)
 			}
-		} catch {
+		} catch {}
+
+		if (!audioBuf) {
 			// Si falla la extracción directa (video sin pista de audio, GIF o pista no reconocida),
 			// se genera una pista de audio silenciosa con la duración adecuada para que WhatsApp reconozca el AudioSticker
 			await execFileAsync(ffmpegBin, [
@@ -420,10 +514,12 @@ async function convertirAudioParaSticker(bufferAudio, duracionSugerida = 60) {
 				'-application', 'voip',
 				rutaSalida
 			])
-			return await fs.readFile(rutaSalida)
+			audioBuf = await fs.readFile(rutaSalida)
 		}
 
-		return await fs.readFile(rutaSalida)
+		const durReal = await obtenerDuracionMedia(audioBuf).catch(() => tiempoLimite)
+		audioBuf.seconds = Math.max(1, Math.round(durReal || tiempoLimite))
+		return audioBuf
 	} finally {
 		await fs.unlink(rutaEntrada).catch(() => {})
 		await fs.unlink(rutaSalida).catch(() => {})
@@ -434,18 +530,16 @@ function modificarProto(protoRef) {
 	if (!protoRef?.Message?.StickerMessage) return
 
 	const camposRequeridos = [
-		{ name: 'accessibilityLabel', id: 33, type: 'string' },
+		{ name: 'accessibilityLabel', id: 22, type: 'string' },
 		{ name: 'sound', id: 34, type: 'bytes' },
 		{ name: 'audioMessage', id: 26, type: '.proto.Message.AudioMessage' }
 	]
 
 	for (const campo of camposRequeridos) {
-		const yaExiste = protoRef.Message.StickerMessage.fields?.[campo.name]
-
-		if (!yaExiste) {
-			protoRef.Message.StickerMessage.fields = {
-				...protoRef.Message.StickerMessage.fields,
-				[campo.name]: {
+		if (protoRef.Message.StickerMessage.fields) {
+			const yaExiste = protoRef.Message.StickerMessage.fields[campo.name]
+			if (!yaExiste) {
+				protoRef.Message.StickerMessage.fields[campo.name] = {
 					type: campo.type,
 					id: campo.id
 				}
@@ -462,11 +556,11 @@ function modificarProto(protoRef) {
 				if (m?.audioMessage != null && protoRef.Message.AudioMessage) {
 					protoRef.Message.AudioMessage.encode(m.audioMessage, writer.uint32(210).fork()).ldelim()
 				}
-				if (m?.sound != null) {
+				if (m?.sound != null && m.sound.length > 0 && m.sound.length <= 1024) {
 					writer.uint32(274).bytes(m.sound)
 				}
 				if (m?.accessibilityLabel != null) {
-					writer.uint32(266).string(m.accessibilityLabel)
+					writer.uint32(178).string(m.accessibilityLabel)
 				}
 				return writer
 			}
@@ -484,31 +578,6 @@ function modificarProto(protoRef) {
 		}
 
 		sm._audioStickerPatched = true
-	}
-
-	const msgProto = protoRef.Message
-	if (msgProto && !msgProto._audioStickerPatched) {
-		const origMsgEncode = msgProto.encode
-		if (typeof origMsgEncode === 'function') {
-			msgProto.encode = function (m, w) {
-				const writer = origMsgEncode.call(this, m, w)
-				if (m?.audioStickerMessage != null && protoRef.Message.FutureProofMessage) {
-					protoRef.Message.FutureProofMessage.encode(m.audioStickerMessage, writer.uint32(1074).fork()).ldelim()
-				}
-				return writer
-			}
-		}
-
-		const origMsgFromObject = msgProto.fromObject
-		if (typeof origMsgFromObject === 'function') {
-			msgProto.fromObject = function (d, n) {
-				const res = origMsgFromObject.call(this, d, n)
-				if (d?.audioStickerMessage != null) res.audioStickerMessage = d.audioStickerMessage
-				return res
-			}
-		}
-
-		msgProto._audioStickerPatched = true
 	}
 }
 
@@ -564,20 +633,32 @@ async function resolverBufferSticker(item, conn, style = 'normal', duracionSegun
 	return descargado
 }
 
-async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudio, packName, authorName, quotedMsg, duracionSugerida = 60) {
+async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudio, packName, authorName, quotedMsg, duracionSugerida = 60, esAnimado = true) {
+	if (!bufferSticker || !Buffer.isBuffer(bufferSticker) || bufferSticker.length < 10) {
+		throw new Error('El buffer del sticker no es válido.')
+	}
+	if (!bufferAudio || !Buffer.isBuffer(bufferAudio) || bufferAudio.length < 10) {
+		throw new Error('El buffer de audio no es válido.')
+	}
+
 	const audioConvertido = await convertirAudioParaSticker(bufferAudio, duracionSugerida)
 	const stickerConExif = await addExif(bufferSticker, packName, authorName)
+	const segs = Math.max(1, Math.min(60, Math.round(Number(audioConvertido?.seconds) || duracionSugerida || 1)))
 
 	const [mediaSticker, mediaAudio] = await Promise.all([
 		prepareWAMessageMedia(
-			{ sticker: stickerConExif },
+			{
+				sticker: stickerConExif,
+				isAnimated: esAnimado
+			},
 			{ upload: conn.waUploadToServer }
 		),
 		prepareWAMessageMedia(
 			{
 				audio: audioConvertido,
 				mimetype: 'audio/ogg; codecs=opus',
-				ptt: true
+				ptt: true,
+				seconds: segs
 			},
 			{ upload: conn.waUploadToServer }
 		)
@@ -590,28 +671,32 @@ async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudi
 	const descripcionSticker = `${packName} • ${authorName}`
 
 	if (mediaAudio?.audioMessage) {
+		mediaAudio.audioMessage.seconds = segs
+		mediaAudio.audioMessage.mimetype = 'audio/ogg; codecs=opus'
+		mediaAudio.audioMessage.ptt = true
 		mediaSticker.stickerMessage.audioMessage = mediaAudio.audioMessage
 	}
-	mediaSticker.stickerMessage.sound = audioConvertido
+	mediaSticker.stickerMessage.sound = Buffer.alloc(0)
 	mediaSticker.stickerMessage.accessibilityLabel = descripcionSticker
 	mediaSticker.stickerMessage.emojis = '🔊'
+	if (esAnimado) {
+		mediaSticker.stickerMessage.isAnimated = true
+	}
 
 	const mensajeFinal = proto.Message.fromObject({
-		stickerMessage: mediaSticker.stickerMessage,
-		audioStickerMessage: {
-			message: {
-				stickerMessage: mediaSticker.stickerMessage
-			}
-		}
+		stickerMessage: mediaSticker.stickerMessage
 	})
 
 	if (mensajeFinal?.stickerMessage) {
 		if (mediaAudio?.audioMessage) {
 			mensajeFinal.stickerMessage.audioMessage = mediaAudio.audioMessage
 		}
-		mensajeFinal.stickerMessage.sound = audioConvertido
+		mensajeFinal.stickerMessage.sound = Buffer.alloc(0)
 		mensajeFinal.stickerMessage.accessibilityLabel = descripcionSticker
 		mensajeFinal.stickerMessage.emojis = '🔊'
+		if (esAnimado) {
+			mensajeFinal.stickerMessage.isAnimated = true
+		}
 	}
 
 	const sentSticker = await conn.relayMessage(
@@ -622,15 +707,25 @@ async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudi
 		}
 	)
 
-	await conn.sendMessage(
-		idChat,
-		{
-			audio: audioConvertido,
-			mimetype: 'audio/ogg; codecs=opus',
-			ptt: true
-		},
-		{ quoted: quotedMsg }
-	)
+	if (!sentSticker) {
+		throw new Error('Falló el envío del sticker con audio a través del relay de WhatsApp.')
+	}
+
+	// Enviar audio complementario (PTT) como nota de voz para clientes sin soporte nativo de AudioSticker
+	try {
+		await conn.sendMessage(
+			idChat,
+			{
+				audio: audioConvertido,
+				mimetype: 'audio/ogg; codecs=opus',
+				ptt: true,
+				seconds: segs
+			},
+			{ quoted: quotedMsg }
+		)
+	} catch (eAudio) {
+		console.warn('[AUDIO STICKER] Error enviando audio complementario:', eAudio?.message)
+	}
 
 	return sentSticker
 }

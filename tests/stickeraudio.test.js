@@ -306,6 +306,41 @@ test('stickeraudio: handles short videos of 2s, 4s, PTV, styles/angles (normal, 
 	assert.equal(relayedMessages.length, 0, 'No debe forjar sticker si la duración detectada supera 60s')
 	assert.ok(replyText.includes('supera el límite de 60 segundos'), 'Debe advertir que supera el límite de 60 segundos tras analizar el archivo')
 
+	// Test 10: Command .saudio executes correctly and validates exact audioMessage fields (seconds, mimetype, ptt)
+	relayedMessages.length = 0
+	sentMessages.length = 0
+	reacted = false
+
+	const mSaudio = {
+		chat: '12345@s.whatsapp.net',
+		sender: '12345@s.whatsapp.net',
+		mtype: 'videoMessage',
+		msg: {
+			mimetype: 'video/mp4',
+			seconds: 3
+		},
+		download: async () => v4aBuf,
+		reply: async (t) => {},
+		react: async (r) => { reacted = true }
+	}
+
+	await handler(mSaudio, {
+		conn: mockConn,
+		args: [],
+		usedPrefix: '.',
+		command: 'saudio'
+	})
+
+	assert.equal(relayedMessages.length, 1, 'Debe haber enviado 1 sticker mediante relayMessage con .saudio')
+	const stMsg = relayedMessages[0].message?.stickerMessage
+	assert.ok(stMsg, 'El mensaje relevado debe contener stickerMessage')
+	assert.ok(stMsg.audioMessage, 'El stickerMessage debe tener audioMessage')
+	assert.equal(stMsg.audioMessage.mimetype, 'audio/ogg; codecs=opus', 'El audioMessage debe tener mimetype opus')
+	assert.equal(stMsg.audioMessage.ptt, true, 'El audioMessage debe tener ptt=true')
+	assert.ok(stMsg.audioMessage.seconds >= 1, 'El audioMessage debe tener duración en segundos >= 1')
+	assert.equal(sentMessages.length, 1, 'Debe haber enviado audio complementario')
+	assert.equal(reacted, true, 'Debe haber reaccionado con 🔊')
+
 	// Clean up
 	await fs.unlink(v2aPath).catch(() => {})
 	await fs.unlink(v2naPath).catch(() => {})
