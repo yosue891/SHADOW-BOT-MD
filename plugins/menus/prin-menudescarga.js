@@ -60,7 +60,7 @@ let handler = async (m, { conn, usedPrefix }) => {
 `.trim()
 
     let finalMenu = infoUser + '\n\n' + listaDescargas + '\n\n' + after
-    let imagenUrl = 'https://u.pone.rs/qhsqizgs.jpg'
+    let imagenUrl = 'https://u.pone.rs/usrprfmm.jpg'
 
     let media;
     try {

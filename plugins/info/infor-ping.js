@@ -5,7 +5,7 @@ import fs from 'fs'
 import path from 'path'
 import { unstyleFancyText } from '../../lib/i18n.js'
 
-const BG_URL = 'https://u.pone.rs/opkaarfr.jpg'
+const BG_URL = 'https://u.pone.rs/gzstwqoi.jpg'
 let cachedImage = null
 let fetchPromise = null
 
@@ -101,7 +101,7 @@ let handler = async (m, { conn, usedPrefix }) => {
     const canvas = createCanvas(width, height)
     const ctx = canvas.getContext('2d')
 
-    // 1. Dibujar la imagen de fondo completa (URL https://u.pone.rs/opkaarfr.jpg)
+    // 1. Dibujar la imagen de fondo completa (URL https://u.pone.rs/gzstwqoi.jpg)
     const bg = await getBackgroundImage()
     ctx.drawImage(bg, 0, 0, width, height)
 

@@ -63,7 +63,7 @@ let handler = async (m, { conn, usedPrefix }) => {
 *╰─────────────╯*`.trim()
 
     let finalMenu = infoUser + '\n\n' + comandosOwner
-    let videoUrl = 'https://u.pone.rs/kmaskrdy.jpg'
+    let videoUrl = 'https://u.pone.rs/xebihqko.jpg'
 
     let vcard = `BEGIN:VCARD\nVERSION:3.0\nN:;Itachi;;;\nFN:Itachi\nitem1.TEL;waid=13135550002:+1 (313) 555-0002\nitem1.X-ABLabel:Celular\nEND:VCARD`
     let qkontak = { 
@@ -77,10 +77,17 @@ let handler = async (m, { conn, usedPrefix }) => {
     try {
       const ctrl = new AbortController()
       const t = setTimeout(() => ctrl.abort(), 8000)
-      media = await prepareWAMessageMedia({ video: { url: videoUrl }, gifPlayback: true }, { upload: conn.waUploadToServer })
+      media = await prepareWAMessageMedia({ image: { url: videoUrl } }, { upload: conn.waUploadToServer })
       clearTimeout(t)
     } catch {
-      media = null
+      try {
+        const ctrl2 = new AbortController()
+        const t2 = setTimeout(() => ctrl2.abort(), 8000)
+        media = await prepareWAMessageMedia({ video: { url: videoUrl }, gifPlayback: true }, { upload: conn.waUploadToServer })
+        clearTimeout(t2)
+      } catch {
+        media = null
+      }
     }
 
     const msg = generateWAMessageFromContent(m.chat, {
@@ -91,6 +98,7 @@ let handler = async (m, { conn, usedPrefix }) => {
             footer: { text: "🎄 " + botname + " 🎅" },
             header: media ? {
               hasMediaAttachment: true,
+              imageMessage: media.imageMessage,
               videoMessage: media.videoMessage
             } : undefined,
             nativeFlowMessage: {
