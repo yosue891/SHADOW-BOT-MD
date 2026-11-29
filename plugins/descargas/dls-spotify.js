@@ -1,100 +1,85 @@
-import axios from 'axios'
+import { downloadYouTube } from '../../lib/apiowo.js'
 
-const DLAPIXY_SPOTIFY = 'https://dlapixy.vercel.app/api/downloads/spotify'
-const RETRY_DELAY = 1500
+const DIX_KEY = 'dix_4jqvfkj1g3c9'
+const DIX_SEARCH_URL = 'https://dix.lat/v1/s/spotify'
+const DIX_DL_URL = 'https://dix.lat/v1/d/spotify'
 
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+async function fetchDixSpotify(text) {
+  const isUrl = /^https?:\/\/(open\.)?spotify\.com\//i.test(text.trim())
+  let trackUrl = text.trim()
+  let meta = null
 
-function describeBody(data) {
-  if (data == null || data === '') return 'sin respuesta'
-  if (typeof data === 'string') return data.replace(/\s+/g, ' ').slice(0, 150)
-  return String(data.error || data.message || JSON.stringify(data)).slice(0, 150)
-}
-
-function pickFile(data) {
-  const files = Array.isArray(data?.files) ? data.files : []
-  return files.find(f => f?.kind === 'audio' && f?.url) || files.find(f => f?.url) || null
-}
-
-function normalizeQuality(q) {
-  if (!q) return '320kbps'
-  return /^\d+$/.test(String(q)) ? `${q}kbps` : String(q)
-}
-
-function toResult(data, file) {
-  return {
-    title: data.title,
-    durationSeconds: data.durationSeconds,
-    quality: normalizeQuality(file.quality),
-    thumbnail: data.thumbnail,
-    downloadUrl: file.url,
-    mimeType: file.mimeType || 'audio/mpeg'
-  }
-}
-
-async function fetchDlapixy(text) {
-  const errors = []
-  const headers = { 'content-type': 'application/json', accept: 'application/json' }
-
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const res = await axios.post(
-        DLAPIXY_SPOTIFY,
-        { url: text },
-        { headers, timeout: 30000, validateStatus: () => true }
-      )
-      const file = pickFile(res.data)
-      if (res.data?.ok && file) return toResult(res.data, file)
-
-      errors.push(`POST HTTP ${res.status}: ${describeBody(res.data)}`)
-      if ([400, 401, 403, 404, 405, 422].includes(res.status)) break
-    } catch (err) {
-      errors.push(`POST ${err.message}`)
-    }
-    if (attempt < 3) await sleep(RETRY_DELAY)
-  }
-
-  try {
-    const res = await axios.get(DLAPIXY_SPOTIFY, {
-      params: { url: text },
-      headers: { accept: 'application/json' },
-      timeout: 30000,
-      validateStatus: () => true
+  if (!isUrl) {
+    const sUrl = `${DIX_SEARCH_URL}?${new URLSearchParams({ q: text })}`
+    const sRes = await fetch(sUrl, {
+      headers: {
+        'x-api-key': DIX_KEY,
+        accept: 'application/json'
+      }
     })
-    const file = pickFile(res.data)
-    if (res.data?.ok && file) return toResult(res.data, file)
-
-    errors.push(`GET HTTP ${res.status}: ${describeBody(res.data)}`)
-  } catch (err) {
-    errors.push(`GET ${err.message}`)
+    const sJson = await sRes.json().catch(() => null)
+    const results = sJson?.data?.results
+    if (!results || !results.length) {
+      throw new Error('No se encontraron resultados en Spotify para esa búsqueda.')
+    }
+    meta = results[0]
+    trackUrl = meta.link
   }
 
-  const summary = [...new Set([errors[0], errors[errors.length - 1]])].join(' | ')
-  throw new Error(`dlapixy → ${summary}`)
+  const dUrl = `${DIX_DL_URL}?${new URLSearchParams({ url: trackUrl })}`
+  const dRes = await fetch(dUrl, {
+    headers: {
+      'x-api-key': DIX_KEY,
+      accept: 'application/json'
+    }
+  })
+  const dJson = await dRes.json().catch(() => null)
+
+  if (!dJson?.success || !dJson?.data?.downloadURL) {
+    throw new Error(dJson?.error?.message || 'No se pudo obtener el enlace de descarga de Spotify.')
+  }
+
+  const dlData = dJson.data
+
+  return {
+    title: dlData.title || meta?.title || 'Spotify Audio',
+    artist: dlData.artist || meta?.artist || 'Desconocido',
+    album: meta?.album || null,
+    duration: meta?.duration || (dlData.duration_seconds ? `${Math.floor(dlData.duration_seconds / 60)}:${String(dlData.duration_seconds % 60).padStart(2, '0')}` : null),
+    durationSeconds: dlData.duration_seconds || meta?.duration_seconds || null,
+    quality: '320kbps',
+    thumbnail: dlData.image || meta?.image || null,
+    downloadUrl: dlData.downloadURL,
+    mimeType: 'audio/mpeg'
+  }
 }
 
 const apisRespaldo = [
-  {
-    url: 'https://api.vreden.web.id/api/spotify',
-    param: 'url',
-    extractor: (data) => ({
-      title: data?.result?.title || data?.result?.metadata?.title,
-      durationSeconds: null,
-      quality: '320kbps',
-      thumbnail: data?.result?.cover || data?.result?.metadata?.cover,
-      downloadUrl: data?.result?.music || data?.result?.downloadUrl,
-      mimeType: 'audio/mpeg'
-    })
-  },
   {
     url: 'https://deliriodevs.com/api/spotify',
     param: 'q',
     extractor: (data) => ({
       title: data?.data?.title || data?.title,
+      artist: data?.data?.artist || data?.artist || 'Desconocido',
+      album: null,
       durationSeconds: null,
       quality: '320kbps',
       thumbnail: data?.data?.image || data?.thumbnail,
       downloadUrl: data?.data?.url || data?.url || data?.data?.download,
+      mimeType: 'audio/mpeg'
+    })
+  },
+  {
+    url: 'https://api.vreden.web.id/api/spotify',
+    param: 'url',
+    extractor: (data) => ({
+      title: data?.result?.title || data?.result?.metadata?.title,
+      artist: data?.result?.artists || 'Desconocido',
+      album: null,
+      durationSeconds: null,
+      quality: '320kbps',
+      thumbnail: data?.result?.cover || data?.result?.metadata?.cover,
+      downloadUrl: data?.result?.music || data?.result?.downloadUrl,
       mimeType: 'audio/mpeg'
     })
   }
@@ -104,21 +89,40 @@ async function fetchSpotify(text) {
   let primaryErr
 
   try {
-    return await fetchDlapixy(text)
+    return await fetchDixSpotify(text)
   } catch (err) {
     primaryErr = err
+    console.log('[spotify] Dix API falló, probando respaldos:', err.message)
   }
 
   for (const api of apisRespaldo) {
     try {
-      const { data } = await axios.get(api.url, {
-        params: { [api.param]: text },
-        timeout: 20000
-      })
-      const extracted = api.extractor(data)
-      if (extracted.downloadUrl) return extracted
+      const u = `${api.url}?${new URLSearchParams({ [api.param]: text })}`
+      const res = await fetch(u, { headers: { accept: 'application/json' } })
+      const data = await res.json().catch(() => null)
+      if (data) {
+        const extracted = api.extractor(data)
+        if (extracted?.downloadUrl) return extracted
+      }
     } catch {}
   }
+
+  try {
+    const ytRes = await downloadYouTube(text, 'audio')
+    if (ytRes?.downloadUrl || ytRes?.buffer) {
+      return {
+        title: ytRes.title || text,
+        artist: 'Spotify',
+        album: null,
+        durationSeconds: null,
+        quality: '320kbps',
+        thumbnail: ytRes.thumbnail || null,
+        downloadUrl: ytRes.downloadUrl,
+        buffer: ytRes.buffer,
+        mimeType: 'audio/mpeg'
+      }
+    }
+  } catch {}
 
   throw primaryErr
 }
@@ -130,6 +134,10 @@ async function sendAudio(conn, m, data) {
     mimetype: data.mimeType || 'audio/mpeg'
   }
 
+  if (data.buffer && Buffer.isBuffer(data.buffer)) {
+    return await conn.sendMessage(m.chat, { audio: data.buffer, ...audio }, { quoted: m })
+  }
+
   try {
     await conn.sendMessage(
       m.chat,
@@ -137,21 +145,18 @@ async function sendAudio(conn, m, data) {
       { quoted: m }
     )
   } catch {
-    const r = await axios.get(data.downloadUrl, {
-      responseType: 'arraybuffer',
-      timeout: 120000,
-      maxContentLength: 100 * 1024 * 1024
-    })
+    const res = await fetch(data.downloadUrl)
+    const arrayBuf = await res.arrayBuffer()
     await conn.sendMessage(
       m.chat,
-      { audio: Buffer.from(r.data), ...audio },
+      { audio: Buffer.from(arrayBuf), ...audio },
       { quoted: m }
     )
   }
 }
 
 let handler = async (m, { conn, command, text, usedPrefix }) => {
-  if (!text) return m.reply(`🎄❄️ Ingresa el nombre o enlace de Spotify para descargar tu música navideña.`)
+  if (!text) return m.reply('🎄❄️ Ingresa el nombre o enlace de Spotify para descargar tu música navideña.')
 
   await m.react('🎄')
 
@@ -160,7 +165,7 @@ let handler = async (m, { conn, command, text, usedPrefix }) => {
   try {
     const data = await fetchSpotify(text)
 
-    const downloadUrl = data.downloadUrl
+    const downloadUrl = data.downloadUrl || data.buffer
     if (!downloadUrl) {
       await m.react('❌')
       return m.reply('❄️ No se pudo obtener la música.')
@@ -168,11 +173,13 @@ let handler = async (m, { conn, command, text, usedPrefix }) => {
 
     const duracion = data.durationSeconds 
       ? Math.floor(data.durationSeconds / 60) + ':' + String(data.durationSeconds % 60).padStart(2, '0') 
-      : 'Desconocida'
+      : (data.duration || 'Desconocida')
 
     const info = `🎄 Descargando melodía navideña... *${data.title || 'Sin título'}* 🎅\n\n` +
+                 (data.artist ? `> 🎤 Artista › *${data.artist}*\n` : '') +
+                 (data.album ? `> 💿 Álbum › *${data.album}*\n` : '') +
                  `> ⏳ Duración › *${duracion}*\n` +
-                 `> ❄️ Calidad › *${data.quality || 'Desconocida'}*\n` +
+                 `> ❄️ Calidad › *${data.quality || '320kbps'}*\n` +
                  `> 🎁 Fuente › *${text}*`
 
     stage = 'envío de la portada'
