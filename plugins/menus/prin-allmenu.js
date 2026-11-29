@@ -20,7 +20,7 @@ function getNextBanner() {
   }
   return availableBanners.shift()
 }
-const allMenuAudio = "https://u.pone.rs/drnkzprg.m4a"
+const allMenuAudio = "https://u.pone.rs/qjqxnhln.m4a"
 const channelRD = global.channelRD || { id: "0@newsletter", name: "Shadow Channel" }
 
 async function sendAllMenuAudio(conn, m) {
