@@ -91,6 +91,7 @@ let handler = async (m, { conn, usedPrefix }) => {
 
     let sent = false
     try {
+      const quotedMsg = (m && m.message) ? m : undefined
       const msg = generateWAMessageFromContent(m.chat, {
         viewOnceMessage: {
           message: {
@@ -153,7 +154,7 @@ let handler = async (m, { conn, usedPrefix }) => {
             }
           }
         }
-      }, { quoted: m })
+      }, { userJid: conn.user?.id || conn.user?.jid, quoted: quotedMsg })
 
       if (conn.relayMessage) {
         await conn.relayMessage(m.chat, msg.message, {})

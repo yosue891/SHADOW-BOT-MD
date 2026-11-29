@@ -131,20 +131,20 @@ let handler = async (m, { conn, usedPrefix }) => {
         title: "👑 MAESTRO SUPREMO (OWNER)",
         highlight_label: "🎄",
         rows: [
-          { title: "Menú Owner", description: "Comandos exclusivos del Creador", id: `${usedPrefix}menuowner` }
+          { title: "Menú Owner", description: "Comandos exclusivos del Creador", id: `${usedPrefix}menuowner`, rowId: `${usedPrefix}menuowner` }
         ]
       },
       {
         title: "🎄 COMANDOS Y CATEGORÍAS 🎅",
         highlight_label: "🕯️",
         rows: [
-          { title: "Menú Grupos", description: "Comandos para administración de grupos", id: `${usedPrefix}menugrupo` },
-          { title: "Menú Descargas", description: "Descargar multimedia y contenido", id: `${usedPrefix}menudescargas` },
-          { title: "Menú Fun", description: "Entretenimiento y juegos divertidos", id: `${usedPrefix}menufun` },
-          { title: "Menú Gacha", description: "Obtención de personajes y waifus", id: `${usedPrefix}menugacha` },
-          { title: "Menú IA", description: "Asistentes e Inteligencia Artificial", id: `${usedPrefix}menuia` },
-          { title: "Menú Herramientas", description: "Herramientas y utilidades", id: `${usedPrefix}menuherramientas` },
-          { title: "Menú Anime", description: "Imágenes y comandos de anime", id: `${usedPrefix}menuanime` }
+          { title: "Menú Grupos", description: "Comandos para administración de grupos", id: `${usedPrefix}menugrupo`, rowId: `${usedPrefix}menugrupo` },
+          { title: "Menú Descargas", description: "Descargar multimedia y contenido", id: `${usedPrefix}menudescargas`, rowId: `${usedPrefix}menudescargas` },
+          { title: "Menú Fun", description: "Entretenimiento y juegos divertidos", id: `${usedPrefix}menufun`, rowId: `${usedPrefix}menufun` },
+          { title: "Menú Gacha", description: "Obtención de personajes y waifus", id: `${usedPrefix}menugacha`, rowId: `${usedPrefix}menugacha` },
+          { title: "Menú IA", description: "Asistentes e Inteligencia Artificial", id: `${usedPrefix}menuia`, rowId: `${usedPrefix}menuia` },
+          { title: "Menú Herramientas", description: "Herramientas y utilidades", id: `${usedPrefix}menuherramientas`, rowId: `${usedPrefix}menuherramientas` },
+          { title: "Menú Anime", description: "Imágenes y comandos de anime", id: `${usedPrefix}menuanime`, rowId: `${usedPrefix}menuanime` }
         ]
       }
     ]
