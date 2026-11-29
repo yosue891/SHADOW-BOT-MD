@@ -61,6 +61,8 @@ let handler = async (m, { conn, usedPrefix }) => {
 *│ ❄️* .translate
 *│ ❄️* .ver
 *│ ❄️* .whatmusic
+*│ ❄️* .wiki <texto>
+*│ ❄️* .wikipedia <texto>
 *│ ❄️* .userptv
 *│ ❄️* .say
 *╰─────────────╯*`.trim()
