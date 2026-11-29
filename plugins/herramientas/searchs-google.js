@@ -1,41 +1,110 @@
-import fetch from 'node-fetch'
+const DIX_KEY = 'dix_4jqvfkj1g3c9'
+const DIX_GOO_URL = 'https://dix.lat/v1/gooimagen'
 
-var handler = async (m, { conn, text, args, usedPrefix }) => {
-  if (!text) return m.reply(`✩ Por favor, proporciona el término de búsqueda que deseas realizar a *Google*.\n\nEjemplo: ${usedPrefix}google gatos curiosos`)
+let handler = async (m, { conn, text, usedPrefix, command }) => {
+  if (!text) {
+    return m.reply(
+      `🌐 *[ GOOGLE IMÁGENES • BÚSQUEDA ]* 🌐\n\n` +
+      `Por favor, proporciona el término o lo que deseas buscar en Google.\n\n` +
+      `*Ejemplo:* ${usedPrefix + command} Gatos`
+    )
+  }
 
-  await m.react('🕒')
-
-  const apiUrl = `${global.APIs.delirius.url}/search/googlesearch?query=${encodeURIComponent(text)}`
-  const maxResults = Number(args[1]) || 3
+  await m.react('🔍')
 
   try {
-    const response = await fetch(apiUrl)
-    if (!response.ok) throw new Error('No se pudo conectar con la API')
-
-    const result = await response.json()
-    if (!result.status || !Array.isArray(result.data) || !result.data.length) {
-      await m.react('✖️')
-      return conn.sendMessage(m.chat, { text: 'ꕥ No se encontraron resultados para esa búsqueda.', ...rcanal }, { quoted: m })
-    }
-
-    let replyMessage = `「ᜊ」Resultados de búsqueda para *<${text}>*\n\n`
-    result.data.slice(0, maxResults).forEach((item, index) => {
-      replyMessage += `> ✐ Título » *${index + 1}. ${item.title || 'Sin título'}*\n`
-      replyMessage += `> ⴵ Descripción » ${item.description ? `*${item.description}*` : '_Sin descripción_'}\n`
-      replyMessage += `> 🜸 Link » ${item.url || '_Sin url_'}\n\n`
+    const apiUrl = `${DIX_GOO_URL}?${new URLSearchParams({ q: text.trim() })}`
+    const res = await fetch(apiUrl, {
+      headers: {
+        'x-api-key': DIX_KEY,
+        accept: 'application/json'
+      }
     })
 
-    await conn.sendMessage(m.chat, { text: replyMessage.trim(), ...rcanal }, { quoted: m })
-    await m.react('✔️')
+    const data = await res.json().catch(() => null)
+
+    if (!data?.success || !Array.isArray(data?.data?.results) || !data.data.results.length) {
+      await m.react('❌')
+      const msgErr = data?.error?.message || `No se encontraron imágenes para "${text}".`
+      return m.reply(`ꕥ ${msgErr}`)
+    }
+
+    const results = data.data.results
+
+    let sent = false
+
+    // Intentar enviar la imagen descargando el buffer (más seguro ante bloqueos CDN de WhatsApp)
+    for (let i = 0; i < Math.min(results.length, 5); i++) {
+      const item = results[i]
+      if (!item?.url) continue
+
+      try {
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), 10000)
+
+        const imgRes = await fetch(item.url, {
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+          }
+        })
+        clearTimeout(timeout)
+
+        if (!imgRes.ok) continue
+        const imgBuffer = Buffer.from(await imgRes.arrayBuffer())
+        if (imgBuffer.length < 500) continue
+
+        const caption =
+          `🌐 *[ GOOGLE IMAGEN • BÚSQUEDA ]* 🌐\n\n` +
+          `📌 *Título:* *${item.title || text}*\n` +
+          (item.width && item.height ? `📐 *Dimensiones:* ${item.width}x${item.height}\n` : '') +
+          `🔍 *Búsqueda:* ${text}\n` +
+          `🔗 *Enlace:* ${item.url}\n\n` +
+          `> ⚡ *Búsqueda vía Dix System*`
+
+        await conn.sendMessage(
+          m.chat,
+          { image: imgBuffer, caption: caption.trim() },
+          { quoted: m }
+        )
+        sent = true
+        break
+      } catch (errImg) {
+        console.warn(`[google] Error descargando imagen candidata ${i + 1}:`, errImg?.message)
+      }
+    }
+
+    // Fallback: si ninguna descarga directa de buffer funcionó, enviar la primera URL directamente a Baileys
+    if (!sent) {
+      const item = results[0]
+      const caption =
+        `🌐 *[ GOOGLE IMAGEN • BÚSQUEDA ]* 🌐\n\n` +
+        `📌 *Título:* *${item.title || text}*\n` +
+        `🔍 *Búsqueda:* ${text}\n` +
+        `🔗 *Enlace:* ${item.url}\n\n` +
+        `> ⚡ *Búsqueda vía Dix System*`
+
+      await conn.sendMessage(
+        m.chat,
+        { image: { url: item.url }, caption: caption.trim() },
+        { quoted: m }
+      )
+      sent = true
+    }
+
+    await m.react('✅')
+
   } catch (error) {
-    await m.react('✖️')
-    await conn.sendMessage(m.chat, { text: `⚠︎ Se ha producido un problema.\n> Usa *${usedPrefix}report* para informarlo.\n\n${error.message}`, ...rcanal }, { quoted: m })
+    console.error('[GOOGLE IMAGEN ERROR]:', error)
+    await m.react('❌')
+    return m.reply(
+      `⚠︎ Se ha producido un problema al consultar Google:\n> ${error.message || error}`
+    )
   }
 }
 
-handler.help = ['search']
-handler.tags = ['search']
-handler.command = ['search', 'google']
-handler.group = true
+handler.help = ['google <búsqueda>', 'gimage <búsqueda>', 'search <búsqueda>']
+handler.tags = ['search', 'herramientas']
+handler.command = ['search', 'google', 'gimage', 'gooimagen']
 
 export default handler
