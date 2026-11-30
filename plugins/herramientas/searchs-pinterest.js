@@ -1,25 +1,50 @@
-import axios from 'axios'
 import crypto from 'crypto'
 import { generateWAMessageFromContent, generateWAMessage } from '@whiskeysockets/baileys'
 
+const DIX_KEY = 'dix_4jqvfkj1g3c9'
+const DIX_PIN_URL = 'https://dix.lat/v1/pinterest'
 const APIOWO_BASE = 'https://apiowo.vercel.app'
 const APIOWO_TOKEN = 'owner_80a9012df01c86f611910967a547f74c185cf39848f10e09'
 const NYX_PIN_URL = 'https://nyxdlapi.vercel.app/api/search/pinterest'
 const NYX_API_KEY = 'nyx_41yhfMefym8Jf09qN400MX9Xopw_ERDN'
 
 async function searchPinterest(query) {
-  // 1. Prioridad: APIOWO Pinterest (rápido y con imágenes en alta resolución)
+  // 1. Prioridad principal: Dix System Pinterest API (rápido, oficial, alta resolución)
   try {
-    const { data } = await axios.get(`${APIOWO_BASE}/api/pinterest`, {
-      params: { q: query },
+    const url = `${DIX_PIN_URL}?${new URLSearchParams({ q: query })}`
+    const res = await fetch(url, {
+      headers: {
+        'x-api-key': DIX_KEY,
+        accept: 'application/json'
+      }
+    })
+    const data = await res.json().catch(() => null)
+    const results = data?.data?.results || []
+    if (Array.isArray(results) && results.length > 0) {
+      return results
+        .filter(v => v?.url)
+        .slice(0, 8)
+        .map((v, i) => ({
+          title: `Pinterest #${i + 1}`,
+          author: 'Pinterest',
+          image: v.url,
+          pinUrl: v.link || v.url || 'https://pinterest.com'
+        }))
+    }
+  } catch (errDix) {
+    console.warn('[PINTEREST Dix warning]:', errDix?.message || errDix)
+  }
+
+  // 2. Respaldo secundario: APIOWO Pinterest
+  try {
+    const res = await fetch(`${APIOWO_BASE}/api/pinterest?${new URLSearchParams({ q: query })}`, {
       headers: {
         'x-api-key': APIOWO_TOKEN,
         'Authorization': `Bearer ${APIOWO_TOKEN}`,
         'User-Agent': 'Mozilla/5.0'
-      },
-      timeout: 15000
+      }
     })
-
+    const data = await res.json().catch(() => null)
     const items = data?.items || data?.result || data?.results || []
     if (Array.isArray(items) && items.length > 0) {
       return items
@@ -36,14 +61,12 @@ async function searchPinterest(query) {
     console.warn('[PINTEREST APIOWO warning]:', errApiowo?.message || errApiowo)
   }
 
-  // 2. Respaldo secundario: Nyx API
+  // 3. Respaldo terciario: Nyx API
   try {
-    const { data } = await axios.get(NYX_PIN_URL, {
-      params: { q: query, query, limit: 8, apikey: NYX_API_KEY },
-      headers: { 'User-Agent': 'Mozilla/5.0' },
-      timeout: 25000
+    const res = await fetch(`${NYX_PIN_URL}?${new URLSearchParams({ q: query, query, limit: '8', apikey: NYX_API_KEY })}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' }
     })
-
+    const data = await res.json().catch(() => null)
     const list = data?.result?.results || data?.results
     if (data?.status && Array.isArray(list)) {
       return list
