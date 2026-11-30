@@ -53,6 +53,142 @@ async function obtenerRutaFfmpeg() {
 	return 'ffmpeg'
 }
 
+const PATCHED = Symbol.for('yuta.soundSticker.message134.patched')
+const pendingAudio = (global.__pendingAudioStickers = global.__pendingAudioStickers || new Map())
+
+function encodeVarint(value) {
+	const bytes = []
+	while (value > 127) {
+		bytes.push((value & 127) | 128)
+		value >>>= 7
+	}
+	bytes.push(value)
+	return Buffer.from(bytes)
+}
+
+function encodeLengthDelimited(fieldNumber, data) {
+	const tag = (fieldNumber << 3) | 2
+	const length = encodeVarint(data.length)
+	return Buffer.concat([
+		encodeVarint(tag),
+		length,
+		data
+	])
+}
+
+function installAudioPatch() {
+	const Message = proto.Message
+	if (!Message || Message.encode[PATCHED]) return
+
+	const originalEncode = Message.encode
+
+	function patchedEncode(message, writer) {
+		const sticker = message?.stickerMessage
+
+		if (!sticker?.fileSha256) {
+			return originalEncode.call(this, message, writer)
+		}
+
+		const hash = Buffer
+			.from(sticker.fileSha256)
+			.toString('base64')
+
+		const audioBytes = pendingAudio.get(hash)
+
+		if (!audioBytes) {
+			return originalEncode.call(this, message, writer)
+		}
+
+		const normalMessage = { ...message }
+		delete normalMessage.stickerMessage
+
+		const result = originalEncode.call(
+			this,
+			normalMessage,
+			writer
+		)
+
+		const stickerBytes = proto.Message.StickerMessage
+			.encode(sticker)
+			.finish()
+
+		const stickerWithAudio = Buffer.concat([
+			stickerBytes,
+			encodeVarint(192),
+			encodeVarint(0),
+			encodeLengthDelimited(26, audioBytes)
+		])
+
+		const innerMessage = encodeLengthDelimited(
+			26,
+			stickerWithAudio
+		)
+
+		const wrapper = encodeLengthDelimited(
+			1,
+			innerMessage
+		)
+
+		result.uint32(1074).bytes(wrapper)
+
+		return result
+	}
+
+	patchedEncode[PATCHED] = true
+	Message.encode = patchedEncode
+}
+
+try {
+	installAudioPatch()
+} catch {}
+
+async function createWaveform(oggPath, ffmpegBin) {
+	try {
+		const { stdout } = await execFileAsync(ffmpegBin, [
+			'-v', 'error',
+			'-i', oggPath,
+			'-map', '0:a:0',
+			'-f', 's16le',
+			'-acodec', 'pcm_s16le',
+			'-ac', '1',
+			'-ar', '8000',
+			'pipe:1'
+		], {
+			encoding: 'buffer',
+			maxBuffer: 10 * 1024 * 1024
+		})
+
+		const pcm = stdout
+		const bars = 64
+		const samples = Math.floor(pcm.length / 2)
+		const values = new Array(bars).fill(0)
+
+		if (!samples) return Buffer.alloc(bars)
+
+		for (let bar = 0; bar < bars; bar++) {
+			const start = Math.floor(bar * samples / bars)
+			const end = Math.floor((bar + 1) * samples / bars)
+
+			let sum = 0
+			for (let i = start; i < end; i++) {
+				sum += Math.abs(pcm.readInt16LE(i * 2))
+			}
+
+			values[bar] = end > start ? sum / (end - start) : 0
+		}
+
+		const peak = Math.max(...values) || 1
+
+		return Buffer.from(
+			values.map(value =>
+				Math.max(0, Math.min(100, Math.round(value / peak * 100)))
+			)
+		)
+	} catch {
+		return Buffer.alloc(64)
+	}
+}
+
 const styles = {
 	normal: 'Normal (ajuste proporcional completo 512x512)',
 	crop: 'Recorte centrado 512x512',
@@ -468,7 +604,7 @@ async function convertirAudioParaSticker(bufferAudio, duracionSugerida = 60) {
 
 	const nombreBase = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}`
 	const rutaEntrada = join(dirTmp, `${nombreBase}_in.tmp`)
-	const rutaSalida = join(dirTmp, `${nombreBase}_out.opus`)
+	const rutaSalida = join(dirTmp, `${nombreBase}_out.ogg`)
 	const tiempoLimite = Math.min(Math.max(Number(duracionSugerida) || 60, 1), 60)
 
 	try {
@@ -482,13 +618,17 @@ async function convertirAudioParaSticker(bufferAudio, duracionSugerida = 60) {
 				'-i', rutaEntrada,
 				'-vn',
 				'-t', String(tiempoLimite),
+				'-af', 'aresample=48000:async=1:first_pts=0',
 				'-c:a', 'libopus',
-				'-b:a', '64k',
+				'-b:a', '48k',
 				'-vbr', 'on',
 				'-ar', '48000',
 				'-ac', '1',
 				'-compression_level', '10',
-				'-application', 'voip',
+				'-application', 'audio',
+				'-frame_duration', '20',
+				'-map_metadata', '-1',
+				'-f', 'ogg',
 				rutaSalida
 			])
 			const stats = await fs.stat(rutaSalida).catch(() => null)
@@ -506,19 +646,24 @@ async function convertirAudioParaSticker(bufferAudio, duracionSugerida = 60) {
 				'-i', 'anullsrc=channel_layout=mono:sample_rate=48000',
 				'-t', String(tiempoLimite),
 				'-c:a', 'libopus',
-				'-b:a', '64k',
+				'-b:a', '48k',
 				'-vbr', 'on',
 				'-ar', '48000',
 				'-ac', '1',
 				'-compression_level', '10',
-				'-application', 'voip',
+				'-application', 'audio',
+				'-frame_duration', '20',
+				'-map_metadata', '-1',
+				'-f', 'ogg',
 				rutaSalida
 			])
 			audioBuf = await fs.readFile(rutaSalida)
 		}
 
 		const durReal = await obtenerDuracionMedia(audioBuf).catch(() => tiempoLimite)
+		const waveform = await createWaveform(rutaSalida, ffmpegBin).catch(() => Buffer.alloc(64))
 		audioBuf.seconds = Math.max(1, Math.round(durReal || tiempoLimite))
+		audioBuf.waveform = waveform
 		return audioBuf
 	} finally {
 		await fs.unlink(rutaEntrada).catch(() => {})
@@ -582,6 +727,7 @@ function modificarProto(protoRef) {
 }
 
 async function asegurarModificado() {
+	installAudioPatch()
 	modificarProto(proto)
 
 	for (const paquete of ['kage-baileys', '@whiskeysockets/baileys', 'baileys']) {
@@ -641,9 +787,19 @@ async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudi
 		throw new Error('El buffer de audio no es válido.')
 	}
 
+	installAudioPatch()
+	await asegurarModificado()
+
 	const audioConvertido = await convertirAudioParaSticker(bufferAudio, duracionSugerida)
 	const stickerConExif = await addExif(bufferSticker, packName, authorName)
 	const segs = Math.max(1, Math.min(60, Math.round(Number(audioConvertido?.seconds) || duracionSugerida || 1)))
+
+	const uploadFn = async (readStream, opts = {}) => {
+		if (typeof conn.waUploadToServer === 'function') {
+			return await conn.waUploadToServer(readStream, opts)
+		}
+		throw new Error('La función waUploadToServer no está disponible en la conexión.')
+	}
 
 	const [mediaSticker, mediaAudio] = await Promise.all([
 		prepareWAMessageMedia(
@@ -651,7 +807,7 @@ async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudi
 				sticker: stickerConExif,
 				isAnimated: esAnimado
 			},
-			{ upload: conn.waUploadToServer }
+			{ upload: uploadFn, jid: idChat }
 		),
 		prepareWAMessageMedia(
 			{
@@ -660,37 +816,59 @@ async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudi
 				ptt: true,
 				seconds: segs
 			},
-			{ upload: conn.waUploadToServer }
+			{ upload: uploadFn, jid: idChat }
 		)
 	])
 
-	if (!mediaSticker?.stickerMessage) {
+	const sticker = mediaSticker?.stickerMessage
+	const audio = mediaAudio?.audioMessage
+
+	if (!sticker) {
 		throw new Error('No se pudo preparar el mensaje del sticker en WhatsApp.')
+	}
+
+	const waveform = audioConvertido.waveform || Buffer.alloc(64)
+
+	const audioMessage = proto.Message.AudioMessage.create({
+		url: audio?.url || undefined,
+		mimetype: 'audio/ogg; codecs=opus',
+		fileSha256: audio?.fileSha256,
+		fileLength: audio?.fileLength,
+		seconds: segs,
+		ptt: true,
+		mediaKey: audio?.mediaKey || undefined,
+		fileEncSha256: audio?.fileEncSha256 || undefined,
+		directPath: audio?.directPath,
+		mediaKeyTimestamp: audio?.mediaKeyTimestamp || Math.floor(Date.now() / 1000),
+		waveform
+	})
+
+	const audioBytes = proto.Message.AudioMessage.encode(audioMessage).finish()
+
+	const hash = sticker.fileSha256
+		? Buffer.from(sticker.fileSha256).toString('base64')
+		: null
+
+	if (hash) {
+		pendingAudio.set(hash, audioBytes)
 	}
 
 	const descripcionSticker = `${packName} • ${authorName}`
 
-	if (mediaAudio?.audioMessage) {
-		mediaAudio.audioMessage.seconds = segs
-		mediaAudio.audioMessage.mimetype = 'audio/ogg; codecs=opus'
-		mediaAudio.audioMessage.ptt = true
-		mediaSticker.stickerMessage.audioMessage = mediaAudio.audioMessage
-	}
-	mediaSticker.stickerMessage.sound = Buffer.alloc(0)
-	mediaSticker.stickerMessage.accessibilityLabel = descripcionSticker
-	mediaSticker.stickerMessage.emojis = '🔊'
+	sticker.audioMessage = audioMessage
+	sticker.sound = Buffer.alloc(0)
+	sticker.accessibilityLabel = descripcionSticker
+	sticker.emojis = '🔊'
 	if (esAnimado) {
-		mediaSticker.stickerMessage.isAnimated = true
+		sticker.isAnimated = true
 	}
 
 	const mensajeFinal = proto.Message.fromObject({
-		stickerMessage: mediaSticker.stickerMessage
+		stickerMessage: sticker
 	})
 
 	if (mensajeFinal?.stickerMessage) {
-		if (mediaAudio?.audioMessage) {
-			mensajeFinal.stickerMessage.audioMessage = mediaAudio.audioMessage
-		}
+		mensajeFinal.stickerMessage.audioMessage = audioMessage
 		mensajeFinal.stickerMessage.sound = Buffer.alloc(0)
 		mensajeFinal.stickerMessage.accessibilityLabel = descripcionSticker
 		mensajeFinal.stickerMessage.emojis = '🔊'
@@ -699,13 +877,20 @@ async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudi
 		}
 	}
 
-	const sentSticker = await conn.relayMessage(
-		idChat,
-		mensajeFinal,
-		{
-			messageId: conn.generateMessageTag?.() || undefined
+	let sentSticker = null
+	try {
+		sentSticker = await conn.relayMessage(
+			idChat,
+			mensajeFinal,
+			{
+				messageId: conn.generateMessageTag?.() || undefined
+			}
+		)
+	} finally {
+		if (hash) {
+			pendingAudio.delete(hash)
 		}
-	)
+	}
 
 	if (!sentSticker) {
 		throw new Error('Falló el envío del sticker con audio a través del relay de WhatsApp.')
@@ -975,4 +1160,10 @@ handler.command = [
 	'saudio'
 ]
 
+export {
+	installAudioPatch,
+	createWaveform,
+	forjarYEnviarAudioSticker,
+	convertirAudioParaSticker
+}
 export default handler

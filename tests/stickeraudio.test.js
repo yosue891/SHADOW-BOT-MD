@@ -347,3 +347,32 @@ test('stickeraudio: handles short videos of 2s, 4s, PTV, styles/angles (normal, 
 	await fs.unlink(v4aPath).catch(() => {})
 	await fs.unlink(vOverPath).catch(() => {})
 })
+
+test('stickeraudio: protobuf patch encodes tag 1074 wrapper for audio stickers', async () => {
+	const { installAudioPatch } = await import('../plugins/stickers/stickers-stickeraudio.js')
+	const baileys = await import('@whiskeysockets/baileys')
+	const proto = baileys.proto
+
+	installAudioPatch()
+
+	const hash = Buffer.from('test_sha256_mock_hash_saudio!').toString('base64')
+	const pending = global.__pendingAudioStickers
+	assert.ok(pending, 'El mapa global.__pendingAudioStickers debe existir')
+
+	pending.set(hash, Buffer.from('mock_audio_bytes_saudio'))
+
+	const msg = {
+		stickerMessage: {
+			fileSha256: Buffer.from('test_sha256_mock_hash_saudio!'),
+			url: 'https://example.com/mock_sticker'
+		}
+	}
+
+	const encoded = proto.Message.encode(msg).finish()
+
+	// Tag 1074 = (134 << 3) | 2 = 1074. Varint bytes: [0xb2, 0x08]
+	const tagPos = encoded.indexOf(Buffer.from([0xb2, 0x08]))
+	assert.notEqual(tagPos, -1, 'El mensaje codificado debe contener el tag 1074')
+
+	pending.delete(hash)
+})

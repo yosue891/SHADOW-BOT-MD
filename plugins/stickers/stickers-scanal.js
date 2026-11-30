@@ -25,7 +25,7 @@ const MAX_SECONDS = 10
 const MAX_STICKER_SIZE = 1000 * 1024
 const AUDIO_MIMETYPE = 'audio/ogg; codecs=opus'
 
-const pendingAudio = new Map()
+const pendingAudio = (global.__pendingAudioStickers = global.__pendingAudioStickers || new Map())
 const PATCHED = Symbol.for('yuta.soundSticker.message134.patched')
 
 const WRAPPERS = [
