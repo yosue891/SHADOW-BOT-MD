@@ -403,21 +403,164 @@ async function getAudioDuration(oggPath, ffmpegBin) {
   return 1
 }
 
+async function addExif(webpBuffer, packname, author) {
+  const packName = packname || global.packsticker || global.wm || 'Shadow Bot'
+  const authorName = author || global.dev || 'yosue'
+
+  try {
+    const webp = await import('node-webpmux').then(m => m.default || m).catch(() => null)
+    if (webp) {
+      const img = new webp.Image()
+      const stickerPackId = crypto.randomBytes(32).toString('hex')
+      const json = {
+        'sticker-pack-id': stickerPackId,
+        'sticker-pack-name': packName,
+        'sticker-pack-publisher': authorName,
+        'emojis': ['🔊', '🎄']
+      }
+      const exifAttr = Buffer.from([
+        0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x16, 0x00, 0x00, 0x00
+      ])
+      const jsonBuffer = Buffer.from(JSON.stringify(json), 'utf8')
+      const exif = Buffer.concat([exifAttr, jsonBuffer])
+      exif.writeUIntLE(jsonBuffer.length, 14, 4)
+      await img.load(webpBuffer)
+      img.exif = exif
+      return await img.save(null)
+    }
+  } catch {}
+
+  try {
+    const stickerPackId = crypto.randomBytes(32).toString('hex')
+    const json = {
+      'sticker-pack-id': stickerPackId,
+      'sticker-pack-name': packName,
+      'sticker-pack-publisher': authorName,
+      'emojis': ['🔊', '🎄']
+    }
+    const exifAttr = Buffer.from([
+      0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
+      0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x16, 0x00, 0x00, 0x00
+    ])
+    const jsonBuffer = Buffer.from(JSON.stringify(json), 'utf8')
+    const exif = Buffer.concat([exifAttr, jsonBuffer])
+    exif.writeUIntLE(jsonBuffer.length, 14, 4)
+
+    const exifIndex = webpBuffer.indexOf(Buffer.from('EXIF'))
+    if (exifIndex !== -1) {
+      const oldExifSize = webpBuffer.readUInt32LE(exifIndex + 4)
+      const padding = oldExifSize % 2 === 1 ? 1 : 0
+      const before = webpBuffer.slice(0, exifIndex - 4)
+      const after = webpBuffer.slice(exifIndex + 8 + oldExifSize + padding)
+      const exifChunkId = Buffer.from('EXIF')
+      const exifSize = Buffer.alloc(4)
+      exifSize.writeUInt32LE(exif.length)
+      const pad = exif.length % 2 === 1 ? Buffer.from([0x00]) : Buffer.alloc(0)
+      const newChunk = Buffer.concat([exifChunkId, exifSize, exif, pad])
+      const total = Buffer.concat([before, newChunk, after])
+      total.writeUInt32LE(total.length - 8, 4)
+      return total
+    }
+
+    const riffHeader = webpBuffer.slice(0, 4)
+    const webpSignature = webpBuffer.slice(8, 12)
+    const webpData = webpBuffer.slice(12)
+    const exifChunkId = Buffer.from('EXIF')
+    const exifSize = Buffer.alloc(4)
+    exifSize.writeUInt32LE(exif.length)
+    const pad = exif.length % 2 === 1 ? Buffer.from([0x00]) : Buffer.alloc(0)
+    const exifChunk = Buffer.concat([exifChunkId, exifSize, exif, pad])
+    const newWebpData = Buffer.concat([webpData, exifChunk])
+    const newFileSize = Buffer.alloc(4)
+    newFileSize.writeUInt32LE(4 + newWebpData.length)
+    return Buffer.concat([riffHeader, newFileSize, webpSignature, newWebpData])
+  } catch {
+    return webpBuffer
+  }
+}
+
+function modificarProto(protoRef) {
+  if (!protoRef?.Message?.StickerMessage) return
+
+  const camposRequeridos = [
+    { name: 'accessibilityLabel', id: 22, type: 'string' },
+    { name: 'sound', id: 34, type: 'bytes' },
+    { name: 'audioMessage', id: 26, type: '.proto.Message.AudioMessage' }
+  ]
+
+  for (const campo of camposRequeridos) {
+    if (protoRef.Message.StickerMessage.fields) {
+      const yaExiste = protoRef.Message.StickerMessage.fields[campo.name]
+      if (!yaExiste) {
+        protoRef.Message.StickerMessage.fields[campo.name] = {
+          type: campo.type,
+          id: campo.id
+        }
+      }
+    }
+  }
+
+  const sm = protoRef.Message.StickerMessage
+  if (sm && !sm._audioStickerPatched) {
+    const origEncode = sm.encode
+    if (typeof origEncode === 'function') {
+      sm.encode = function (m, w) {
+        const writer = origEncode.call(this, m, w)
+        if (m?.audioMessage != null && protoRef.Message.AudioMessage) {
+          protoRef.Message.AudioMessage.encode(m.audioMessage, writer.uint32(210).fork()).ldelim()
+        }
+        if (m?.sound != null && m.sound.length > 0 && m.sound.length <= 1024) {
+          writer.uint32(274).bytes(m.sound)
+        }
+        if (m?.accessibilityLabel != null) {
+          writer.uint32(178).string(m.accessibilityLabel)
+        }
+        return writer
+      }
+    }
+
+    const origFromObject = sm.fromObject
+    if (typeof origFromObject === 'function') {
+      sm.fromObject = function (d, n) {
+        const res = origFromObject.call(this, d, n)
+        if (d?.audioMessage != null) res.audioMessage = d.audioMessage
+        if (d?.sound != null) res.sound = d.sound
+        if (d?.accessibilityLabel != null) res.accessibilityLabel = d.accessibilityLabel
+        return res
+      }
+    }
+
+    sm._audioStickerPatched = true
+  }
+}
+
 async function createSoundSticker(
   sock,
   channelId,
   webpBuffer,
   oggBuffer,
   oggPath,
-  ffmpegBin
+  ffmpegBin,
+  packname,
+  author
 ) {
   installAudioPatch()
+  modificarProto(proto)
 
   if (!sock.waUploadToServer) {
     throw new Error(
       'No existe waUploadToServer en esta versión de Baileys.'
     )
   }
+
+  const packName = packname || global.packsticker || global.wm || 'Shadow Bot'
+  const authorName = author || global.dev || 'yosue'
+  const descripcionSticker = `${packName} • ${authorName}`
+
+  const stickerConExif = await addExif(webpBuffer, packName, authorName)
 
   const uploadFn = async (readStream, opts = {}) => {
     return await sock.waUploadToServer(readStream, {
@@ -452,7 +595,7 @@ async function createSoundSticker(
 
   const uploadedSticker = await prepareWAMessageMedia(
     {
-      sticker: webpBuffer,
+      sticker: stickerConExif,
       isAnimated: true
     },
     {
@@ -492,6 +635,8 @@ async function createSoundSticker(
     .finish()
 
   sticker.isAnimated = true
+  sticker.accessibilityLabel = descripcionSticker
+  sticker.emojis = '🔊'
 
   const hash = Buffer
     .from(sticker.fileSha256)
@@ -512,6 +657,11 @@ async function createSoundSticker(
 
     if (!generated?.message || !generated?.key?.id) {
       throw new Error('No se pudo construir el mensaje.')
+    }
+
+    if (generated.message?.stickerMessage) {
+      generated.message.stickerMessage.accessibilityLabel = descripcionSticker
+      generated.message.stickerMessage.emojis = '🔊'
     }
 
     await sock.relayMessage(
@@ -645,13 +795,18 @@ let handler = async (m, extra = {}) => {
       ffmpegBin
     )
 
+    const packName = global.packsticker || global.wm || 'Shadow Bot'
+    const authorName = global.dev || 'yosue'
+
     const messageId = await createSoundSticker(
       sock,
       canalId,
       converted.webp,
       converted.ogg,
       oggPath,
-      ffmpegBin
+      ffmpegBin,
+      packName,
+      authorName
     )
 
     await m.react?.('✅').catch(() => null)
@@ -704,6 +859,7 @@ export {
   probeVideo,
   createWaveform,
   installAudioPatch,
+  addExif,
   run
 }
 export default handler

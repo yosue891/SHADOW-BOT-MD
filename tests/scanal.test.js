@@ -113,6 +113,7 @@ test('scanal: processes video and sends sound sticker to newsletter channel', as
   assert.ok(reactions.includes('✅'), 'Debe reaccionar con ✅ al finalizar')
   assert.equal(relayed.length, 1, 'Debe haber relevado el mensaje al canal')
   assert.equal(relayed[0].channelId, '120363403739366547@newsletter', 'El ID del canal debe coincidir')
+  assert.ok(relayed[0].message?.stickerMessage?.accessibilityLabel?.includes('Shadow Bot'), 'El sticker debe incluir la descripción del bot')
   assert.ok(replyText.includes('Sticker con audio publicado en el canal'), 'Debe confirmar la publicación')
 
   fs.unlinkSync(testVidPath)
@@ -202,3 +203,17 @@ test('scanal: probeVideo fails appropriately if video has no audio track', async
 
   fs.unlinkSync(noAudioVidPath)
 })
+
+test('scanal: addExif attaches bot sticker pack description and author to webp', async () => {
+  const { addExif } = await import('../plugins/stickers/stickers-scanal.js')
+  const dummyWebp = Buffer.concat([
+    Buffer.from('RIFF'),
+    Buffer.alloc(4),
+    Buffer.from('WEBPVP8X'),
+    Buffer.alloc(100)
+  ])
+  const result = await addExif(dummyWebp, 'Shadow Bot Oficial', 'yosue891')
+  assert.ok(result.includes(Buffer.from('Shadow Bot Oficial')), 'El buffer WebP debe contener el nombre del pack')
+  assert.ok(result.includes(Buffer.from('yosue891')), 'El buffer WebP debe contener el autor del bot')
+})
+
