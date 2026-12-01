@@ -1,11 +1,8 @@
 import { searchYouTube } from "../../lib/youtube-search.js"
 import { downloadYouTube } from "../../lib/apiowo.js"
 
-const ALYACORE_PLAY_URL = "https://api.alyacore.xyz/dl/youtubeplayv2"
-const ALYACORE_API_KEY = "Miku_michi"
-
-const ORBITX_API_URL = "https://api.orbitxspace.com/youtube-mp3"
-const ORBITX_API_KEY = "Miku_michigely"
+const DIXHUB_YTDL_URL = "https://dixhub.one/v1/ytdl"
+const DIXHUB_API_KEY = "dix_4jqvfkj1g3c9"
 
 function cleanName(name) {
   const cleaned = String(name || "audio").replace(/[^\w\s._-]/gi, "").trim()
@@ -56,70 +53,46 @@ function parsePlayInput(text, fullText, command, usedPrefix) {
   }
 }
 
-async function downloadAlyaPlayV2(query, type = "mp4", quality = "auto") {
+async function fetchDixYtdl(url, format = "audio") {
   try {
-    const url = `${ALYACORE_PLAY_URL}?query=${encodeURIComponent(query)}&type=${type}&quality=${quality}&key=${ALYACORE_API_KEY}`
-    const res = await fetch(url, {
+    const type = format === "video" || format === "mp4" ? "mp4" : "mp3"
+    const params = new URLSearchParams({
+      url,
+      type
+    })
+
+    const res = await fetch(`${DIXHUB_YTDL_URL}?${params.toString()}`, {
+      method: "GET",
       headers: {
+        "x-api-key": DIXHUB_API_KEY,
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         "Accept": "application/json"
       },
-      signal: AbortSignal.timeout(35000)
+      signal: AbortSignal.timeout(45000)
     })
-    const json = await res.json()
-    if (json?.status && json?.data?.dl) {
-      const d = json.data
-      return {
-        download: d.dl,
-        download_url: d.dl,
-        url: d.dl,
-        title: cleanName(d.title || "video"),
-        author: d.author || "YouTube",
-        duration: d.duration || "0:00",
-        thumbnail: d.thumbnail || "",
-        videoId: d.videoId || "",
-        quality: d.quality || "720P",
-        size: d.size || 0,
-        mimetype: "video/mp4"
-      }
-    }
-  } catch (err) {
-    console.warn("[ALYACORE PLAY2 ERROR]:", err?.message || err)
-  }
-  return null
-}
 
-async function downloadOrbitxMP3(url) {
-  try {
-    const res = await fetch(ORBITX_API_URL, {
-      method: "POST",
-      headers: {
-        "apikey": ORBITX_API_KEY,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        url,
-        format: "mp3"
-      }),
-      signal: AbortSignal.timeout(30000)
-    })
+    if (!res.ok) {
+      console.warn(`[DIXHUB PLAY] HTTP status ${res.status}: ${res.statusText}`)
+      return null
+    }
+
     const json = await res.json()
-    if (json?.status && json?.result?.media) {
-      const videoId = extractVideoId(url)
-      const cover = json.result.cover || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : "")
+    if (json?.success && json?.data?.downloadURL) {
+      const d = json.data
+      const videoId = d.videoId || extractVideoId(url)
       return {
-        download: json.result.media,
-        download_url: json.result.media,
-        url: json.result.media,
-        title: cleanName(json.result.title || "audio"),
-        thumbnail: cover,
+        download: d.downloadURL,
+        download_url: d.downloadURL,
+        url: d.downloadURL,
+        title: cleanName(d.title || (type === "mp4" ? "video" : "audio")),
+        thumbnail: videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : "",
         videoId: videoId || "",
-        quality: json.result.quality || "Audio HQ",
-        mimetype: "audio/mpeg"
+        quality: type === "mp4" ? "720p" : "320kbps",
+        mimetype: type === "mp4" ? "video/mp4" : "audio/mpeg"
       }
     }
   } catch (err) {
-    console.warn("[ORBITX PLAY ERROR]:", err?.message || err)
+    console.warn("[DIXHUB PLAY ERROR]:", err?.message || err)
   }
   return null
 }
@@ -131,88 +104,42 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
 
     if (!query) {
       return m.reply(
-        `🎄❄️ *ᴘʟᴀʏ — SHADOW GARDEN • NAVIDAD* ❄️🎄\n\n` +
+        `🎵 *ᴘʟᴀʏ — SHADOW GARDEN* 🎵\n\n` +
         `> Ingresa el título de una canción o un enlace de YouTube para descargar.\n\n` +
         `*Ejemplos de búsqueda:*\n` +
         `• *${usedPrefix}play* Ghostbusters _(descarga audio MP3)_\n` +
         `• *${usedPrefix}play2* Ghostbusters _(descarga video MP4)_\n` +
         `• *${usedPrefix}play* https://youtu.be/xxxx\n` +
         `• *${usedPrefix}play2* https://youtu.be/xxxx\n\n` +
-        `⚡ _Descargas de video play2 impulsadas por:_ \`api.alyacore.xyz\` 🚀`
+        `⚡ _Descargas rápidas impulsadas por:_ \`DixHub API\` 🚀`
       )
     }
 
     try { await m.react(format === "video" ? "🎬" : "🎵") } catch {}
 
+    // 1. Realizar búsqueda con yt-search (o resolver enlace directo)
     let video = null
-    let preloadedDl = null
     const isDirectLink = isYouTubeUrl(query)
-
-    // Si es play2 (video), intentar primero con API Alyacore youtubeplayv2
-    if (format === "video") {
-      preloadedDl = await downloadAlyaPlayV2(query, "mp4", "auto")
-      if (preloadedDl) {
-        video = {
-          id: preloadedDl.videoId || extractVideoId(query) || "video",
-          videoId: preloadedDl.videoId || extractVideoId(query) || "video",
-          title: preloadedDl.title || "YouTube Video",
-          author: { name: preloadedDl.author || "YouTube" },
-          timestamp: preloadedDl.duration || "Desconocida",
-          views: "0",
-          ago: "",
-          url: isDirectLink ? query : (preloadedDl.videoId ? `https://youtu.be/${preloadedDl.videoId}` : query),
-          thumbnail: preloadedDl.thumbnail || (extractVideoId(query) ? `https://i.ytimg.com/vi/${extractVideoId(query)}/hqdefault.jpg` : "")
-        }
-      }
-    }
 
     if (isDirectLink) {
       const videoId = extractVideoId(query)
-
-      if (format === "audio" && !preloadedDl) {
-        preloadedDl = await downloadOrbitxMP3(query)
-      }
-      if (!preloadedDl) {
-        try {
-          preloadedDl = await downloadYouTube(query, format)
-        } catch (errDirect) {
-          console.warn("[PLAY DIRECT] Falló descarga directa inicial:", errDirect?.message)
-        }
-      }
-
-      if (preloadedDl && !video) {
+      const searchRes = await searchYouTube(query)
+      if (searchRes?.videos?.length) {
+        video = searchRes.videos[0]
+      } else {
         video = {
-          id: videoId || preloadedDl.videoId || "video",
-          videoId: videoId || preloadedDl.videoId || "video",
-          title: preloadedDl.title || `YouTube ${format === "video" ? "Video" : "Audio"}`,
+          id: videoId || "video",
+          videoId: videoId || "video",
+          title: `YouTube ${format === "video" ? "Video" : "Audio"}`,
           author: { name: "YouTube" },
           timestamp: "Desconocida",
           views: "0",
           ago: "",
           url: query,
-          thumbnail: preloadedDl.thumbnail || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : "")
+          thumbnail: videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : ""
         }
       }
-
-      if (!video) {
-        const searchRes = await searchYouTube(query)
-        if (searchRes?.videos?.length) {
-          video = searchRes.videos[0]
-        } else {
-          video = {
-            id: videoId || "video",
-            videoId: videoId || "video",
-            title: `YouTube ${format === "video" ? "Video" : "Audio"}`,
-            author: { name: "YouTube" },
-            timestamp: "Desconocida",
-            views: "0",
-            ago: "",
-            url: query,
-            thumbnail: videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : ""
-          }
-        }
-      }
-    } else if (!video) {
+    } else {
       const searchRes = await searchYouTube(query)
       if (searchRes?.videos?.length) {
         video = searchRes.videos[0]
@@ -235,14 +162,14 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     const url = video.url
     const thumbnailUrl = video.thumbnail
 
-    let info = `🎄 *SHADOW GARDEN • ${format === "video" ? "VIDEO (MP4)" : "AUDIO (MP3)"}* 🎅\n\n`
+    let info = `🎵 *SHADOW GARDEN • ${format === "video" ? "VIDEO (MP4)" : "AUDIO (MP3)"}* 🎵\n\n`
     info += `📌 *Título:* ${title}\n`
     info += `👤 *Canal:* ${authorName}\n`
     info += `⏱️ *Duración:* ${duration}\n`
     info += `👀 *Vistas:* ${views}\n`
     if (ago) info += `📅 *Subido:* ${ago}\n`
     info += `🔗 *Enlace:* ${url}\n\n`
-    info += `⏳ _Enviando ${format === "video" ? "video con ALYACORE" : "audio con ORBITX SPACE"}, por favor espera..._`
+    info += `⏳ _Enviando ${format === "video" ? "video" : "audio"}, por favor espera..._`
 
     let jpegThumbnail = null
     if (thumbnailUrl) {
@@ -264,7 +191,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
           {
             image: jpegThumbnail,
             caption: info,
-            footer: "🎄 SHADOW GARDEN • NAVIDAD 🎅"
+            footer: "🎵 SHADOW GARDEN • PLAY 🎵"
           },
           { quoted: m }
         )
@@ -282,15 +209,13 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
       }
     }
 
-    let dlRes = preloadedDl
+    // 2. Procesar la descarga con DixHub /v1/ytdl (con fallback a downloadYouTube)
+    let dlRes = await fetchDixYtdl(url, format)
     if (!dlRes) {
-      if (format === "video") {
-        dlRes = await downloadAlyaPlayV2(url, "mp4", "auto")
-      } else {
-        dlRes = await downloadOrbitxMP3(url)
-      }
-      if (!dlRes) {
+      try {
         dlRes = await downloadYouTube(url, format)
+      } catch (errDl) {
+        console.warn("[PLAY] Fallback de descarga falló:", errDl?.message)
       }
     }
 
@@ -316,7 +241,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
         console.warn("[PLAY VIDEO] Envío directo por URL falló, reintentando con buffer:", sendErr?.message)
         const r = await fetch(downloadUrl, {
           headers: { "User-Agent": "Mozilla/5.0" },
-          signal: AbortSignal.timeout(30000)
+          signal: AbortSignal.timeout(60000)
         })
         const buf = Buffer.from(await r.arrayBuffer())
         await conn.sendMessage(
@@ -345,7 +270,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
         console.warn("[PLAY AUDIO] Envío directo por URL falló, reintentando con buffer:", sendErr?.message)
         const r = await fetch(downloadUrl, {
           headers: { "User-Agent": "Mozilla/5.0" },
-          signal: AbortSignal.timeout(30000)
+          signal: AbortSignal.timeout(60000)
         })
         const buf = Buffer.from(await r.arrayBuffer())
         await conn.sendMessage(
@@ -380,4 +305,3 @@ handler.command = ["play", "play2", "playaudio", "playvideo", "ytaudio"]
 handler.register = false
 
 export default handler
-
