@@ -259,7 +259,7 @@ async function probeVideo(file, ffmpegBin) {
   }
 }
 
-async function convertVideo(input, webpPath, oggPath, duration, ffmpegBin) {
+async function convertVideo(input, webpPath, oggPath, duration, ffmpegBin, style = 'normal') {
   const presets = [
     { fps: 12, quality: 55, scale: 512 },
     { fps: 12, quality: 45, scale: 512 },
@@ -271,15 +271,19 @@ async function convertVideo(input, webpPath, oggPath, duration, ffmpegBin) {
 
   let stickerSize = 0
   let completed = false
+  const isCrop = style === 'crop' || style === 'cuadrado' || style === true
 
   for (const preset of presets) {
+    const vf = isCrop
+      ? `fps=${preset.fps},scale=${preset.scale}:${preset.scale}:force_original_aspect_ratio=increase,crop=${preset.scale}:${preset.scale}`
+      : `fps=${preset.fps},scale=${preset.scale}:${preset.scale}:force_original_aspect_ratio=decrease,pad=${preset.scale}:${preset.scale}:(ow-iw)/2:(oh-ih)/2:color=0x00000000`
+
     await execFileAsync(ffmpegBin, [
       '-y',
       '-i', input,
       '-t', String(duration),
       '-an',
-      '-vf',
-      `fps=${preset.fps},scale=${preset.scale}:${preset.scale}:force_original_aspect_ratio=decrease,pad=${preset.scale}:${preset.scale}:(ow-iw)/2:(oh-ih)/2:color=0x00000000`,
+      '-vf', vf,
       '-c:v', 'libwebp',
       '-lossless', '0',
       '-q:v', String(preset.quality),
@@ -700,6 +704,7 @@ let handler = async (m, extra = {}) => {
 
   try {
     const rawArgs = Array.isArray(args) ? args : String(args || '').split(/\s+/)
+    const isCrop = rawArgs.some(arg => ['crop', 'c', 'cuadrado', '--crop', '-c'].includes(arg.toLowerCase().trim()))
     let channelUrl = rawArgs.find(arg => getChannelCode(arg) || arg.includes('@newsletter'))
 
     if (!channelUrl && global.idcanal) {
@@ -710,7 +715,8 @@ let handler = async (m, extra = {}) => {
       return m.reply(
         `📌 *[ STICKER CON AUDIO PARA CANALES ]*\n\n` +
         `Debes proporcionar el enlace o ID del canal de WhatsApp.\n\n` +
-        `*Uso:* \`${usedPrefix + command} https://whatsapp.com/channel/ID\`\n\n` +
+        `*Uso normal:* \`${usedPrefix + command} https://whatsapp.com/channel/ID\`\n` +
+        `*Uso cuadrado (recorte 1:1):* \`${usedPrefix + command} https://whatsapp.com/channel/ID crop\`\n\n` +
         `👉 _Responde a un video corto con audio o envía el video con el comando._`
       )
     }
@@ -798,7 +804,8 @@ let handler = async (m, extra = {}) => {
       webpPath,
       oggPath,
       duration,
-      ffmpegBin
+      ffmpegBin,
+      isCrop ? 'crop' : 'normal'
     )
 
     const packName = global.packsticker || global.wm || 'Shadow Bot'
@@ -820,6 +827,7 @@ let handler = async (m, extra = {}) => {
     return m.reply(
       `✅ *¡Sticker con audio publicado en el canal!*\n\n` +
       `📢 *Canal:* ${canalName}\n` +
+      `📐 *Formato:* ${isCrop ? 'Cuadrado (recorte 1:1)' : 'Normal (proporcional)'}\n` +
       `🆔 *ID del Mensaje:* ${messageId}`
     )
 
@@ -852,7 +860,7 @@ handler.run = async ({ sock, from, msg, args, react, reply }) => {
   return await handler(fakeM, { sock, args })
 }
 
-handler.help = ['scanal <enlace de canal>']
+handler.help = ['scanal <enlace de canal> [crop]']
 handler.tags = ['stickers', 'owner']
 handler.command = ['scanal', 'stickercanal', 'sc']
 handler.owner = true

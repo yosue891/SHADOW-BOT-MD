@@ -217,3 +217,64 @@ test('scanal: addExif attaches bot sticker pack description and author to webp',
   assert.ok(result.includes(Buffer.from('yosue891')), 'El buffer WebP debe contener el autor del bot')
 })
 
+test('scanal: supports crop argument to send square sticker to channel', async () => {
+  const handlerModule = await import('../plugins/stickers/stickers-scanal.js')
+  const handler = handlerModule.default
+
+  const installer = await import('@ffmpeg-installer/ffmpeg')
+  const ffmpeg = installer?.default?.path || installer?.path || 'ffmpeg'
+
+  // Generate 2s test video with audio (16:9 ratio 320x180 to test cropping into 1:1)
+  const testVidPath = '/tmp/test_scanal_crop_vid.mp4'
+  await execFileAsync(ffmpeg, [
+    '-y', '-f', 'lavfi', '-i', 'testsrc=d=2:s=320x180:r=30',
+    '-f', 'lavfi', '-i', 'sine=d=2',
+    '-c:v', 'libx264', '-c:a', 'aac', '-shortest', testVidPath
+  ])
+  const testVidBuf = fs.readFileSync(testVidPath)
+
+  const relayed = []
+  const reactions = []
+  let replyText = ''
+
+  const mockConn = {
+    user: { id: '111111@s.whatsapp.net' },
+    newsletterMetadata: async () => ({
+      id: '120363403739366547@newsletter',
+      name: 'Shadow Garden Canal Oficial'
+    }),
+    waUploadToServer: async () => ({
+      mediaUrl: 'https://example.com/mock',
+      directPath: '/v/mock',
+      fileSha256: Buffer.alloc(32),
+      fileLength: 4000
+    }),
+    relayMessage: async (channelId, message, opts) => {
+      relayed.push({ channelId, message, opts })
+      return { key: { id: 'channel_msg_crop' } }
+    }
+  }
+
+  const m = {
+    chat: '12345@s.whatsapp.net',
+    mtype: 'videoMessage',
+    message: { videoMessage: { mimetype: 'video/mp4', seconds: 2 } },
+    download: async () => testVidBuf,
+    reply: (t) => { replyText = t },
+    react: async (r) => { reactions.push(r) }
+  }
+
+  await handler(m, {
+    conn: mockConn,
+    args: ['https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O', 'crop'],
+    usedPrefix: '.',
+    command: 'scanal'
+  })
+
+  assert.ok(reactions.includes('✅'), 'Debe reaccionar con ✅ al finalizar')
+  assert.equal(relayed.length, 1, 'Debe haber enviado el mensaje al canal')
+  assert.ok(replyText.includes('Cuadrado (recorte 1:1)'), 'Debe confirmar el formato cuadrado (crop)')
+
+  fs.unlinkSync(testVidPath)
+})
+
