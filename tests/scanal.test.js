@@ -50,7 +50,7 @@ test('scanal: prompts when no video is quoted or provided', async () => {
     command: 'scanal'
   })
 
-  assert.ok(replyText.includes('No se detectó ningún video'), 'Debe advertir que no hay video')
+  assert.ok(replyText.includes('No se detectó ningún medio multimedia'), 'Debe advertir que no hay medio')
 })
 
 test('scanal: processes video and sends sound sticker to newsletter channel', async () => {
@@ -277,4 +277,220 @@ test('scanal: supports crop argument to send square sticker to channel', async (
 
   fs.unlinkSync(testVidPath)
 })
+
+test('scanal: 2-step flow - step 1 saves image, step 2 responds with audio and publishes sound sticker', async () => {
+  const handlerModule = await import('../plugins/stickers/stickers-scanal.js')
+  const handler = handlerModule.default
+
+  const installer = await import('@ffmpeg-installer/ffmpeg')
+  const ffmpeg = installer?.default?.path || installer?.path || 'ffmpeg'
+
+  // Generate test image and test audio
+  const testImgPath = '/tmp/test_scanal_step_img.png'
+  const testAudioPath = '/tmp/test_scanal_step_audio.mp3'
+  await execFileAsync(ffmpeg, ['-y', '-f', 'lavfi', '-i', 'testsrc=d=1:s=300x300:r=1', '-vframes', '1', testImgPath])
+  await execFileAsync(ffmpeg, ['-y', '-f', 'lavfi', '-i', 'sine=d=2', '-c:a', 'libmp3lame', testAudioPath])
+
+  const imgBuf = fs.readFileSync(testImgPath)
+  const audioBuf = fs.readFileSync(testAudioPath)
+
+  const relayed = []
+  const reactions = []
+  let replyText = ''
+
+  const mockConn = {
+    user: { id: '111111@s.whatsapp.net' },
+    newsletterMetadata: async () => ({
+      id: '120363403739366547@newsletter',
+      name: 'Shadow Garden Canal Oficial'
+    }),
+    waUploadToServer: async () => ({
+      mediaUrl: 'https://example.com/mock',
+      directPath: '/v/mock',
+      fileSha256: Buffer.alloc(32),
+      fileLength: 3000
+    }),
+    relayMessage: async (channelId, message, opts) => {
+      relayed.push({ channelId, message, opts })
+      return { key: { id: 'channel_msg_step_1' } }
+    }
+  }
+
+  // Paso 1: Usuario responde a una imagen con .scanal <enlace>
+  const m1 = {
+    chat: 'user_chat_123@s.whatsapp.net',
+    sender: 'user_123@s.whatsapp.net',
+    quoted: {
+      mtype: 'imageMessage',
+      message: { imageMessage: { mimetype: 'image/png' } },
+      download: async () => imgBuf
+    },
+    reply: (t) => { replyText = t },
+    react: async (r) => { reactions.push(r) }
+  }
+
+  await handler(m1, {
+    conn: mockConn,
+    args: ['https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O'],
+    usedPrefix: '.',
+    command: 'scanal'
+  })
+
+  assert.ok(replyText.includes('PASO 1/2'), 'Debe confirmar el paso 1')
+  assert.ok(replyText.includes('Guardé tu *Imagen*') || replyText.includes('Guardé tu *Sticker*'), 'Debe indicar que guardó la imagen o sticker')
+  assert.equal(relayed.length, 0, 'No debe publicar aún en el paso 1')
+
+  // Paso 2: Usuario responde a una nota de voz con .scanal
+  replyText = ''
+  reactions.length = 0
+
+  const m2 = {
+    chat: 'user_chat_123@s.whatsapp.net',
+    sender: 'user_123@s.whatsapp.net',
+    quoted: {
+      mtype: 'audioMessage',
+      message: { audioMessage: { mimetype: 'audio/mp3', seconds: 2 } },
+      download: async () => audioBuf
+    },
+    reply: (t) => { replyText = t },
+    react: async (r) => { reactions.push(r) }
+  }
+
+  await handler(m2, {
+    conn: mockConn,
+    args: [],
+    usedPrefix: '.',
+    command: 'scanal'
+  })
+
+  assert.ok(reactions.includes('✅'), 'Debe reaccionar con ✅ al completar')
+  assert.equal(relayed.length, 1, 'Debe haber publicado el sticker en el canal')
+  assert.ok(replyText.includes('Sticker con audio publicado en el canal'), 'Debe confirmar publicación final')
+
+  fs.unlinkSync(testImgPath)
+  fs.unlinkSync(testAudioPath)
+})
+
+test('scanal: 2-step flow - step 1 saves audio, step 2 responds with image and crop mode', async () => {
+  const handlerModule = await import('../plugins/stickers/stickers-scanal.js')
+  const handler = handlerModule.default
+
+  const installer = await import('@ffmpeg-installer/ffmpeg')
+  const ffmpeg = installer?.default?.path || installer?.path || 'ffmpeg'
+
+  const testImgPath = '/tmp/test_scanal_rev_img.png'
+  const testAudioPath = '/tmp/test_scanal_rev_audio.mp3'
+  await execFileAsync(ffmpeg, ['-y', '-f', 'lavfi', '-i', 'testsrc=d=1:s=400x200:r=1', '-vframes', '1', testImgPath])
+  await execFileAsync(ffmpeg, ['-y', '-f', 'lavfi', '-i', 'sine=d=2', '-c:a', 'libmp3lame', testAudioPath])
+
+  const imgBuf = fs.readFileSync(testImgPath)
+  const audioBuf = fs.readFileSync(testAudioPath)
+
+  const relayed = []
+  const reactions = []
+  let replyText = ''
+
+  const mockConn = {
+    user: { id: '111111@s.whatsapp.net' },
+    newsletterMetadata: async () => ({
+      id: '120363403739366547@newsletter',
+      name: 'Shadow Garden Canal Oficial'
+    }),
+    waUploadToServer: async () => ({
+      mediaUrl: 'https://example.com/mock',
+      directPath: '/v/mock',
+      fileSha256: Buffer.alloc(32),
+      fileLength: 3000
+    }),
+    relayMessage: async (channelId, message, opts) => {
+      relayed.push({ channelId, message, opts })
+      return { key: { id: 'channel_msg_rev' } }
+    }
+  }
+
+  // Paso 1: Audio primero con crop
+  const m1 = {
+    chat: 'user_chat_rev@s.whatsapp.net',
+    sender: 'user_rev@s.whatsapp.net',
+    quoted: {
+      mtype: 'audioMessage',
+      message: { audioMessage: { mimetype: 'audio/mp3', seconds: 2 } },
+      download: async () => audioBuf
+    },
+    reply: (t) => { replyText = t },
+    react: async (r) => { reactions.push(r) }
+  }
+
+  await handler(m1, {
+    conn: mockConn,
+    args: ['https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O', 'crop'],
+    usedPrefix: '.',
+    command: 'scanal'
+  })
+
+  assert.ok(replyText.includes('PASO 1/2'), 'Debe confirmar el paso 1')
+  assert.ok(replyText.includes('Guardé tu *Audio / Nota de voz*'), 'Debe indicar que guardó el audio')
+  assert.equal(relayed.length, 0, 'No debe publicar aún')
+
+  // Paso 2: Imagen
+  replyText = ''
+  reactions.length = 0
+
+  const m2 = {
+    chat: 'user_chat_rev@s.whatsapp.net',
+    sender: 'user_rev@s.whatsapp.net',
+    quoted: {
+      mtype: 'imageMessage',
+      message: { imageMessage: { mimetype: 'image/png' } },
+      download: async () => imgBuf
+    },
+    reply: (t) => { replyText = t },
+    react: async (r) => { reactions.push(r) }
+  }
+
+  await handler(m2, {
+    conn: mockConn,
+    args: [],
+    usedPrefix: '.',
+    command: 'scanal'
+  })
+
+  assert.ok(reactions.includes('✅'), 'Debe reaccionar con ✅')
+  assert.equal(relayed.length, 1, 'Debe haber publicado en el canal')
+  assert.ok(replyText.includes('Cuadrado (recorte 1:1)'), 'Debe mantener el modo crop')
+
+  fs.unlinkSync(testImgPath)
+  fs.unlinkSync(testAudioPath)
+})
+
+test('scanal: cancelar command cleans up active session', async () => {
+  const handlerModule = await import('../plugins/stickers/stickers-scanal.js')
+  const handler = handlerModule.default
+
+  let replyText = ''
+  const m = {
+    chat: 'cancel_chat_456@s.whatsapp.net',
+    sender: 'user_456@s.whatsapp.net',
+    reply: (t) => { replyText = t },
+    react: async () => {}
+  }
+
+  // Pre-seed a session
+  global.scanalSessions = global.scanalSessions || new Map()
+  global.scanalSessions.set('cancel_chat_456@s.whatsapp.net_user_456@s.whatsapp.net', {
+    bufferVisual: Buffer.from('dummy'),
+    creadoEn: Date.now()
+  })
+
+  await handler(m, {
+    conn: {},
+    args: ['cancelar'],
+    usedPrefix: '.',
+    command: 'scanal'
+  })
+
+  assert.ok(replyText.includes('Sesión de sticker para canal cancelada con éxito'), 'Debe cancelar la sesión')
+  assert.equal(global.scanalSessions.has('cancel_chat_456@s.whatsapp.net_user_456@s.whatsapp.net'), false, 'La sesión debe haber sido eliminada')
+})
+
 

@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 
 import {
   downloadMediaMessage,
+  downloadContentFromMessage,
   proto,
   prepareWAMessageMedia,
   generateWAMessageFromContent
@@ -27,6 +28,20 @@ const AUDIO_MIMETYPE = 'audio/ogg; codecs=opus'
 
 const pendingAudio = (global.__pendingAudioStickers = global.__pendingAudioStickers || new Map())
 const PATCHED = Symbol.for('yuta.soundSticker.message134.patched')
+
+if (!global.scanalSessions) {
+  global.scanalSessions = new Map()
+}
+const SCANAL_SESIONES = global.scanalSessions
+
+function limpiarSesionesScanal() {
+  const ahora = Date.now()
+  for (const [clave, sesion] of SCANAL_SESIONES.entries()) {
+    if (ahora - sesion.creadoEn > 3 * 60 * 1000) {
+      SCANAL_SESIONES.delete(clave)
+    }
+  }
+}
 
 const WRAPPERS = [
   'ephemeralMessage',
@@ -111,6 +126,45 @@ function findVideo(message, depth = 0) {
   return null
 }
 
+function findAudio(message, depth = 0) {
+  if (!message || depth > 10) return null
+
+  if (message.audioMessage) {
+    return message.audioMessage
+  }
+
+  for (const wrapper of WRAPPERS) {
+    const nested = message[wrapper]?.message
+    if (!nested) continue
+
+    const result = findAudio(nested, depth + 1)
+    if (result) return result
+  }
+
+  return null
+}
+
+function findImageOrSticker(message, depth = 0) {
+  if (!message || depth > 10) return null
+
+  if (message.stickerMessage) {
+    return message.stickerMessage
+  }
+  if (message.imageMessage) {
+    return message.imageMessage
+  }
+
+  for (const wrapper of WRAPPERS) {
+    const nested = message[wrapper]?.message
+    if (!nested) continue
+
+    const result = findImageOrSticker(nested, depth + 1)
+    if (result) return result
+  }
+
+  return null
+}
+
 function getContext(message) {
   if (!message) return null
 
@@ -123,6 +177,51 @@ function getContext(message) {
     const result = getContext(nested)
 
     if (result) return result
+  }
+
+  return null
+}
+
+async function descargarCualquierMedia(mediaObj, sock, tipo = 'video') {
+  if (!mediaObj) return null
+  if (Buffer.isBuffer(mediaObj)) return mediaObj
+  if (mediaObj.buffer && Buffer.isBuffer(mediaObj.buffer)) return mediaObj.buffer
+
+  if (typeof mediaObj.download === 'function') {
+    try {
+      const b = await mediaObj.download()
+      if (Buffer.isBuffer(b) && b.length > 0) return b
+    } catch {}
+  }
+
+  try {
+    const b = await downloadMediaMessage(
+      mediaObj,
+      'buffer',
+      {},
+      { reuploadRequest: sock?.updateMediaMessage }
+    )
+    if (Buffer.isBuffer(b) && b.length > 0) return b
+  } catch {}
+
+  const raw =
+    mediaObj.msg ||
+    mediaObj.message?.videoMessage ||
+    mediaObj.message?.audioMessage ||
+    mediaObj.message?.imageMessage ||
+    mediaObj.message?.stickerMessage ||
+    mediaObj
+
+  if (raw && (raw.url || raw.directPath)) {
+    try {
+      const stream = await downloadContentFromMessage(raw, tipo)
+      const chunks = []
+      for await (const chunk of stream) {
+        chunks.push(chunk)
+      }
+      const b = Buffer.concat(chunks)
+      if (b.length > 0) return b
+    } catch {}
   }
 
   return null
@@ -307,11 +406,59 @@ async function convertVideo(input, webpPath, oggPath, duration, ffmpegBin, style
     )
   }
 
+  if (oggPath) {
+    await execFileAsync(ffmpegBin, [
+      '-y',
+      '-i', input,
+      '-map', '0:a:0',
+      '-t', String(duration),
+      '-vn',
+      '-af', 'aresample=48000:async=1:first_pts=0',
+      '-c:a', 'libopus',
+      '-b:a', '48k',
+      '-vbr', 'on',
+      '-compression_level', '10',
+      '-ar', '48000',
+      '-ac', '1',
+      '-application', 'audio',
+      '-frame_duration', '20',
+      '-map_metadata', '-1',
+      '-f', 'ogg',
+      oggPath
+    ])
+  }
+
+  return {
+    webp: fs.readFileSync(webpPath),
+    ogg: oggPath && fs.existsSync(oggPath) ? fs.readFileSync(oggPath) : null
+  }
+}
+
+async function convertVisualToSticker(inputVisual, webpPath, ffmpegBin, style = 'normal') {
+  const isCrop = style === 'crop' || style === 'cuadrado' || style === true
+  const vf = isCrop
+    ? 'scale=512:512:force_original_aspect_ratio=increase,crop=512:512'
+    : 'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000'
+
   await execFileAsync(ffmpegBin, [
     '-y',
-    '-i', input,
-    '-map', '0:a:0',
-    '-t', String(duration),
+    '-i', inputVisual,
+    '-vf', vf,
+    '-c:v', 'libwebp',
+    '-lossless', '0',
+    '-q:v', '75',
+    '-f', 'webp',
+    webpPath
+  ])
+  return fs.readFileSync(webpPath)
+}
+
+async function convertAudio(inputAudio, oggPath, duration, ffmpegBin) {
+  const maxDur = Math.min(Math.max(Number(duration) || 10, 1), 60)
+  await execFileAsync(ffmpegBin, [
+    '-y',
+    '-i', inputAudio,
+    '-t', String(maxDur),
     '-vn',
     '-af', 'aresample=48000:async=1:first_pts=0',
     '-c:a', 'libopus',
@@ -326,11 +473,7 @@ async function convertVideo(input, webpPath, oggPath, duration, ffmpegBin, style
     '-f', 'ogg',
     oggPath
   ])
-
-  return {
-    webp: fs.readFileSync(webpPath),
-    ogg: fs.readFileSync(oggPath)
-  }
+  return fs.readFileSync(oggPath)
 }
 
 async function createWaveform(oggPath, ffmpegBin) {
@@ -690,146 +833,344 @@ async function createSoundSticker(
 }
 
 let handler = async (m, extra = {}) => {
+  limpiarSesionesScanal()
+
   const sock = extra.conn || extra.sock || global.conn
   const args = extra.args || []
   const usedPrefix = extra.usedPrefix || '.'
   const command = extra.command || 'scanal'
 
+  const remitente = m.sender || m.chat
+  const claveSesion = `${m.chat}_${remitente}`
+  let sesion = SCANAL_SESIONES.get(claveSesion)
+
+  const rawArgs = Array.isArray(args) ? args : String(args || '').split(/\s+/)
+  const rawOpt = (rawArgs[0] || '').toLowerCase().trim().replace(/^--?/, '')
+
+  // 1. Cancelar sesión activa
+  if (['cancelar', 'cancel'].includes(rawOpt)) {
+    if (SCANAL_SESIONES.has(claveSesion)) {
+      SCANAL_SESIONES.delete(claveSesion)
+      return m.reply('📢❌ _Sesión de sticker para canal cancelada con éxito._')
+    }
+    return m.reply('ℹ️ No tienes ninguna sesión de .scanal activa.')
+  }
+
+  const isCropArg = rawArgs.some(arg => ['crop', 'c', 'cuadrado', '--crop', '-c'].includes(arg.toLowerCase().trim()))
+  const isCrop = isCropArg || Boolean(sesion?.isCrop)
+
+  // 2. Resolver enlace o JID del canal
+  let channelUrl = rawArgs.find(arg => getChannelCode(arg) || arg.includes('@newsletter'))
+
+  if (!channelUrl && sesion?.channelUrl) {
+    channelUrl = sesion.channelUrl
+  }
+
+  if (!channelUrl && global.idcanal) {
+    channelUrl = global.idcanal
+  }
+
+  // 3. Detectar contenido multimedia
+  const message = m.message || {}
+  const context = getContext(message) || (m.quoted ? m.quoted : null)
+  const quoted = context?.quotedMessage || (m.quoted ? m.quoted.message : null)
+
+  const directVideo = findVideo(message)
+  const quotedVideo = findVideo(quoted) || (m.quoted?.mtype === 'videoMessage' ? m.quoted : null)
+  const videoObj = directVideo || quotedVideo
+
+  const directAudio = findAudio(message)
+  const quotedAudio = findAudio(quoted) || (m.quoted?.mtype === 'audioMessage' ? m.quoted : null)
+  const audioObj = directAudio || quotedAudio
+
+  const directImgSticker = findImageOrSticker(message)
+  const quotedImgSticker = findImageOrSticker(quoted) || (['imageMessage', 'stickerMessage'].includes(m.quoted?.mtype) ? m.quoted : null)
+  const visualObj = videoObj || directImgSticker || quotedImgSticker
+
+  if (!channelUrl) {
+    return m.reply(
+      `📌 *[ STICKER CON AUDIO PARA CANALES ]*\n\n` +
+      `Debes proporcionar el enlace o ID del canal de WhatsApp.\n\n` +
+      `*Uso normal:* \`${usedPrefix + command} https://whatsapp.com/channel/ID\`\n` +
+      `*Uso cuadrado (crop):* \`${usedPrefix + command} https://whatsapp.com/channel/ID crop\`\n\n` +
+      `👉 *Modos de uso:*\n` +
+      `📹 *1. Modo directo:* Responde a un video con audio.\n` +
+      `🎴 *2. Modo separado (2 pasos):*\n` +
+      `   • 1️⃣ Responde a una *Imagen, Sticker o Video* con \`${usedPrefix + command} [canal] [crop]\`\n` +
+      `   • 2️⃣ Luego responde al *Audio / Nota de voz* con \`${usedPrefix + command}\`\n` +
+      `   _(También funciona primero el audio y luego la imagen/sticker)_`
+    )
+  }
+
+  if (!sesion && !videoObj && !audioObj && !visualObj) {
+    return m.reply(
+      `⚠️ *No se detectó ningún medio multimedia.*\n\n` +
+      `👉 Responde a un *Video con audio* para enviarlo directo, o responde a una *Imagen/Sticker* o *Audio* para enviarlos por separado usando:\n` +
+      `\`${usedPrefix + command} ${channelUrl}\``
+    )
+  }
+
+  await m.react?.('⏳').catch(() => null)
+
+  let canalId = channelUrl
+  let canalName = sesion?.canalName || 'Canal Oficial'
+
+  if (channelUrl.includes('@newsletter')) {
+    canalId = channelUrl
+    try {
+      const meta = await sock.newsletterMetadata('jid', canalId).catch(() => null)
+      if (meta?.name) canalName = meta.name
+    } catch {}
+  } else {
+    const channelCode = getChannelCode(channelUrl)
+    if (!channelCode) {
+      throw new Error('Enlace de canal de WhatsApp no válido.')
+    }
+    const metadata = await sock.newsletterMetadata('invite', channelCode).catch(() => null)
+    if (!metadata?.id) {
+      throw new Error('No se pudo obtener el ID del canal. Verifica que el enlace sea correcto y que el bot sea administrador.')
+    }
+    canalId = metadata.id
+    canalName = metadata.name || metadata.id
+  }
+
   const id = crypto.randomBytes(8).toString('hex')
-  const input = path.join(tmp, `scanal_${id}.mp4`)
+  const inputVisual = path.join(tmp, `scanal_v_${id}.tmp`)
+  const inputAudio = path.join(tmp, `scanal_a_${id}.tmp`)
   const webpPath = path.join(tmp, `scanal_${id}.webp`)
   const oggPath = path.join(tmp, `scanal_${id}.ogg`)
 
   const ffmpegBin = await obtenerRutaFfmpeg()
 
   try {
-    const rawArgs = Array.isArray(args) ? args : String(args || '').split(/\s+/)
-    const isCrop = rawArgs.some(arg => ['crop', 'c', 'cuadrado', '--crop', '-c'].includes(arg.toLowerCase().trim()))
-    let channelUrl = rawArgs.find(arg => getChannelCode(arg) || arg.includes('@newsletter'))
+    // CASO 1: MODO DIRECTO (1 solo paso cuando el objetivo es un video)
+    if (!sesion && videoObj) {
+      const rawTarget = directVideo ? m : (m.quoted || { message: quoted })
+      const videoBuffer = await descargarCualquierMedia(rawTarget, sock, 'video')
 
-    if (!channelUrl && global.idcanal) {
-      channelUrl = global.idcanal
-    }
+      if (!videoBuffer?.length) {
+        throw new Error('No se pudo descargar el video.')
+      }
 
-    if (!channelUrl) {
-      return m.reply(
-        `📌 *[ STICKER CON AUDIO PARA CANALES ]*\n\n` +
-        `Debes proporcionar el enlace o ID del canal de WhatsApp.\n\n` +
-        `*Uso normal:* \`${usedPrefix + command} https://whatsapp.com/channel/ID\`\n` +
-        `*Uso cuadrado (recorte 1:1):* \`${usedPrefix + command} https://whatsapp.com/channel/ID crop\`\n\n` +
-        `👉 _Responde a un video corto con audio o envía el video con el comando._`
-      )
-    }
+      fs.writeFileSync(inputVisual, videoBuffer)
 
-    const message = m.message || {}
-    const context = getContext(message) || (m.quoted ? m.quoted : null)
-    const quoted = context?.quotedMessage || (m.quoted ? m.quoted.message : null)
-
-    const directVideo = findVideo(message)
-    const quotedVideo = findVideo(quoted) || (m.quoted?.mtype === 'videoMessage' ? m.quoted : null)
-
-    const video = directVideo || quotedVideo
-
-    if (!video) {
-      return m.reply(
-        `⚠️ *No se detectó ningún video.*\n\n` +
-        `👉 Por favor responde a un video corto con audio usando:\n` +
-        `\`${usedPrefix + command} ${channelUrl}\``
-      )
-    }
-
-    await m.react?.('⏳').catch(() => null)
-
-    let canalId = channelUrl
-    let canalName = 'Canal Oficial'
-
-    if (channelUrl.includes('@newsletter')) {
-      canalId = channelUrl
+      let duration = MAX_SECONDS
+      let hasAudioTrack = true
       try {
-        const meta = await sock.newsletterMetadata('jid', canalId).catch(() => null)
-        if (meta?.name) canalName = meta.name
-      } catch {}
-    } else {
-      const channelCode = getChannelCode(channelUrl)
-      if (!channelCode) {
-        throw new Error('Enlace de canal de WhatsApp no válido.')
-      }
-      const metadata = await sock.newsletterMetadata('invite', channelCode).catch(() => null)
-      if (!metadata?.id) {
-        throw new Error('No se pudo obtener el ID del canal. Verifica que el enlace sea correcto y que el bot sea administrador.')
-      }
-      canalId = metadata.id
-      canalName = metadata.name || metadata.id
-    }
-
-    let videoBuffer = null
-    if (m.quoted && typeof m.quoted.download === 'function') {
-      videoBuffer = await m.quoted.download().catch(() => null)
-    }
-    if (!videoBuffer && typeof m.download === 'function') {
-      videoBuffer = await m.download().catch(() => null)
-    }
-    if (!videoBuffer) {
-      const target = directVideo
-        ? m
-        : {
-            key: {
-              remoteJid: m.chat,
-              id: context?.stanzaId || m.quoted?.id,
-              participant: context?.participant || m.quoted?.sender
-            },
-            message: quoted
-          }
-
-      videoBuffer = await downloadMediaMessage(
-        target,
-        'buffer',
-        {},
-        {
-          reuploadRequest: sock.updateMediaMessage
+        duration = await probeVideo(inputVisual, ffmpegBin)
+      } catch (probeErr) {
+        if (probeErr.message?.includes('no contiene audio')) {
+          hasAudioTrack = false
+        } else {
+          throw probeErr
         }
-      ).catch(() => null)
+      }
+
+      // Si el video tiene audio, se publica directamente al canal en 1 solo paso
+      if (hasAudioTrack) {
+        const converted = await convertVideo(
+          inputVisual,
+          webpPath,
+          oggPath,
+          duration,
+          ffmpegBin,
+          isCrop ? 'crop' : 'normal'
+        )
+
+        const packName = global.packsticker || global.wm || 'Shadow Bot'
+        const authorName = global.dev || 'yosue'
+
+        const messageId = await createSoundSticker(
+          sock,
+          canalId,
+          converted.webp,
+          converted.ogg,
+          oggPath,
+          ffmpegBin,
+          packName,
+          authorName
+        )
+
+        await m.react?.('✅').catch(() => null)
+
+        return m.reply(
+          `✅ *¡Sticker con audio publicado en el canal!*\n\n` +
+          `📢 *Canal:* ${canalName}\n` +
+          `📐 *Formato:* ${isCrop ? 'Cuadrado (recorte 1:1)' : 'Normal (proporcional)'}\n` +
+          `🆔 *ID del Mensaje:* ${messageId}`
+        )
+      }
+
+      // Si el video no tiene audio, guardamos el video como paso 1
+      SCANAL_SESIONES.set(claveSesion, {
+        bufferVisual: videoBuffer,
+        tipoVisual: 'video',
+        bufferAudio: null,
+        isCrop,
+        channelUrl,
+        canalId,
+        canalName,
+        creadoEn: Date.now()
+      })
+
+      await m.react?.('📢').catch(() => null)
+      return m.reply(
+        `📢 *[ STICKER PARA CANAL • PASO 1/2 ]*\n\n` +
+        `✅ Guardé tu *Video* (sin audio) para el canal *${canalName}*.\n\n` +
+        `👉 Ahora responde a un *Audio / Nota de voz* usando el comando:\n` +
+        `\`${usedPrefix + command}\`\n\n` +
+        `_Tienes 3 minutos. Usa \`${usedPrefix + command} cancelar\` para anular._`
+      )
     }
 
-    if (!videoBuffer?.length) {
-      throw new Error('La descarga del video devolvió un archivo vacío.')
+    // CASO 2: PASO 1 (Sin sesión previa) - Guardar Imagen/Sticker o Audio
+    if (!sesion) {
+      if (visualObj && !audioObj) {
+        const rawTarget = m.quoted ? m.quoted : m
+        const isSticker = m.quoted?.mtype === 'stickerMessage' || Boolean(directImgSticker?.mimetype?.includes('webp'))
+        const visualBuffer = await descargarCualquierMedia(rawTarget, sock, isSticker ? 'sticker' : 'image')
+
+        if (!visualBuffer?.length) {
+          throw new Error('No se pudo descargar la imagen/sticker.')
+        }
+
+        SCANAL_SESIONES.set(claveSesion, {
+          bufferVisual: visualBuffer,
+          tipoVisual: isSticker ? 'sticker' : 'image',
+          bufferAudio: null,
+          isCrop,
+          channelUrl,
+          canalId,
+          canalName,
+          creadoEn: Date.now()
+        })
+
+        await m.react?.('📢').catch(() => null)
+        return m.reply(
+          `📢 *[ STICKER PARA CANAL • PASO 1/2 ]*\n\n` +
+          `✅ Guardé tu *${isSticker ? 'Sticker' : 'Imagen'}* para el canal *${canalName}*.\n\n` +
+          `👉 Ahora responde a un *Audio / Nota de voz* usando el comando:\n` +
+          `\`${usedPrefix + command}\`\n\n` +
+          `_Tienes 3 minutos. Usa \`${usedPrefix + command} cancelar\` para anular._`
+        )
+      }
+
+      if (audioObj) {
+        const rawTarget = directAudio ? m : (m.quoted || { message: quoted })
+        const audioBuffer = await descargarCualquierMedia(rawTarget, sock, 'audio')
+
+        if (!audioBuffer?.length) {
+          throw new Error('No se pudo descargar el audio.')
+        }
+
+        SCANAL_SESIONES.set(claveSesion, {
+          bufferVisual: null,
+          tipoVisual: null,
+          bufferAudio: audioBuffer,
+          isCrop,
+          channelUrl,
+          canalId,
+          canalName,
+          creadoEn: Date.now()
+        })
+
+        await m.react?.('📢').catch(() => null)
+        return m.reply(
+          `📢 *[ STICKER PARA CANAL • PASO 1/2 ]*\n\n` +
+          `✅ Guardé tu *Audio / Nota de voz* para el canal *${canalName}*.\n\n` +
+          `👉 Ahora responde a una *Imagen, Sticker o Video* usando el comando:\n` +
+          `\`${usedPrefix + command}\`\n\n` +
+          `_Tienes 3 minutos. Usa \`${usedPrefix + command} cancelar\` para anular._`
+        )
+      }
     }
 
-    fs.writeFileSync(input, videoBuffer)
+    // CASO 3: PASO 2 (Completando sesión activa)
+    if (sesion) {
+      if (sesion.bufferVisual && !sesion.bufferAudio) {
+        if (!audioObj) {
+          return m.reply(
+            `⚠️ Ya guardé tu imagen/sticker.\n\n` +
+            `👉 Ahora debes responder a un *Audio / Nota de voz* con:\n` +
+            `\`${usedPrefix + command}\`\n\n` +
+            `_O escribe \`${usedPrefix + command} cancelar\` para anular._`
+          )
+        }
 
-    const duration = await probeVideo(input, ffmpegBin)
+        const rawTarget = directAudio ? m : (m.quoted || { message: quoted })
+        const audioBuffer = await descargarCualquierMedia(rawTarget, sock, 'audio')
 
-    const converted = await convertVideo(
-      input,
-      webpPath,
-      oggPath,
-      duration,
-      ffmpegBin,
-      isCrop ? 'crop' : 'normal'
-    )
+        if (!audioBuffer?.length) {
+          throw new Error('No se pudo descargar el audio.')
+        }
 
-    const packName = global.packsticker || global.wm || 'Shadow Bot'
-    const authorName = global.dev || 'yosue'
+        sesion.bufferAudio = audioBuffer
+      } else if (sesion.bufferAudio && !sesion.bufferVisual) {
+        if (!visualObj) {
+          return m.reply(
+            `⚠️ Ya guardé tu audio.\n\n` +
+            `👉 Ahora debes responder a una *Imagen, Sticker o Video* con:\n` +
+            `\`${usedPrefix + command}\`\n\n` +
+            `_O escribe \`${usedPrefix + command} cancelar\` para anular._`
+          )
+        }
 
-    const messageId = await createSoundSticker(
-      sock,
-      canalId,
-      converted.webp,
-      converted.ogg,
-      oggPath,
-      ffmpegBin,
-      packName,
-      authorName
-    )
+        const rawTarget = m.quoted ? m.quoted : m
+        const isVid = Boolean(videoObj)
+        const isStk = m.quoted?.mtype === 'stickerMessage' || Boolean(directImgSticker?.mimetype?.includes('webp'))
+        const visualBuffer = await descargarCualquierMedia(rawTarget, sock, isVid ? 'video' : (isStk ? 'sticker' : 'image'))
 
-    await m.react?.('✅').catch(() => null)
+        if (!visualBuffer?.length) {
+          throw new Error('No se pudo descargar la imagen/sticker/video.')
+        }
 
-    return m.reply(
-      `✅ *¡Sticker con audio publicado en el canal!*\n\n` +
-      `📢 *Canal:* ${canalName}\n` +
-      `📐 *Formato:* ${isCrop ? 'Cuadrado (recorte 1:1)' : 'Normal (proporcional)'}\n` +
-      `🆔 *ID del Mensaje:* ${messageId}`
-    )
+        sesion.bufferVisual = visualBuffer
+        sesion.tipoVisual = isVid ? 'video' : (isStk ? 'sticker' : 'image')
+      }
+
+      SCANAL_SESIONES.delete(claveSesion)
+
+      fs.writeFileSync(inputVisual, sesion.bufferVisual)
+      fs.writeFileSync(inputAudio, sesion.bufferAudio)
+
+      const finalCrop = isCropArg || sesion.isCrop
+      const styleName = finalCrop ? 'crop' : 'normal'
+
+      let webpBuf = null
+      if (sesion.tipoVisual === 'video') {
+        const dummyOgg = path.join(tmp, `dummy_${id}.ogg`)
+        const converted = await convertVideo(inputVisual, webpPath, dummyOgg, MAX_SECONDS, ffmpegBin, styleName)
+        webpBuf = converted.webp
+        if (fs.existsSync(dummyOgg)) try { fs.unlinkSync(dummyOgg) } catch {}
+      } else {
+        webpBuf = await convertVisualToSticker(inputVisual, webpPath, ffmpegBin, styleName)
+      }
+
+      const oggBuf = await convertAudio(inputAudio, oggPath, MAX_SECONDS, ffmpegBin)
+
+      const packName = global.packsticker || global.wm || 'Shadow Bot'
+      const authorName = global.dev || 'yosue'
+
+      const messageId = await createSoundSticker(
+        sock,
+        canalId,
+        webpBuf,
+        oggBuf,
+        oggPath,
+        ffmpegBin,
+        packName,
+        authorName
+      )
+
+      await m.react?.('✅').catch(() => null)
+
+      return m.reply(
+        `✅ *¡Sticker con audio publicado en el canal!*\n\n` +
+        `📢 *Canal:* ${canalName}\n` +
+        `📐 *Formato:* ${finalCrop ? 'Cuadrado (recorte 1:1)' : 'Normal (proporcional)'}\n` +
+        `🆔 *ID del Mensaje:* ${messageId}`
+      )
+    }
 
   } catch (error) {
     console.error('[SCANAL ERROR]:', error)
@@ -837,7 +1178,7 @@ let handler = async (m, extra = {}) => {
     return m.reply(`❌ No se pudo publicar el sticker con audio:\n> ${error.message || error}`)
 
   } finally {
-    for (const file of [input, webpPath, oggPath]) {
+    for (const file of [inputVisual, inputAudio, webpPath, oggPath]) {
       try {
         if (fs.existsSync(file)) {
           fs.unlinkSync(file)
@@ -852,8 +1193,9 @@ let handler = async (m, extra = {}) => {
 handler.run = async ({ sock, from, msg, args, react, reply }) => {
   const fakeM = {
     chat: from,
-    message: msg.message,
-    quoted: msg.quoted,
+    sender: from,
+    message: msg?.message,
+    quoted: msg?.quoted,
     reply: (t) => reply(typeof t === 'string' ? { text: t } : t),
     react: (r) => react(r)
   }
@@ -870,6 +1212,8 @@ const run = handler.run
 export {
   createSoundSticker,
   convertVideo,
+  convertVisualToSticker,
+  convertAudio,
   probeVideo,
   createWaveform,
   installAudioPatch,
