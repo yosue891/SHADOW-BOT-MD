@@ -643,6 +643,12 @@ async function createSoundSticker(
     .toString('base64')
 
   pendingAudio.set(hash, audioBytes)
+  global.__soundStickerCache = global.__soundStickerCache || new Map()
+  global.__soundStickerCache.set(hash, {
+    audioMessage,
+    oggBuffer,
+    timestamp: Date.now()
+  })
 
   try {
     const generated = generateWAMessageFromContent(

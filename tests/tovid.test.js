@@ -222,3 +222,124 @@ test('tovid: converts animated sticker without audio into mp4 video', async () =
 
   fs.unlinkSync(webpPath)
 })
+
+test('tovid: resolves audio from global.__soundStickerCache using sticker fileSha256', async () => {
+  const handlerModule = await import('../plugins/stickers/stickers-tovid.js')
+  const handler = handlerModule.default
+
+  const installer = await import('@ffmpeg-installer/ffmpeg')
+  const ffmpeg = installer?.default?.path || installer?.path || 'ffmpeg'
+
+  const webpPath = '/tmp/test_tovid_cache_anim.webp'
+  await execFileAsync(ffmpeg, [
+    '-y', '-f', 'lavfi', '-i', 'testsrc=d=1:s=160x160:r=10',
+    '-c:v', 'libwebp', '-lossless', '0', '-loop', '0', webpPath
+  ])
+  const webpBuf = fs.readFileSync(webpPath)
+
+  const audioPath = '/tmp/test_tovid_cache_audio.ogg'
+  await execFileAsync(ffmpeg, [
+    '-y', '-f', 'lavfi', '-i', 'sine=d=2:f=440',
+    '-c:a', 'libopus', audioPath
+  ])
+  const audioBuf = fs.readFileSync(audioPath)
+
+  const mockSha = Buffer.from('cache_test_sha256_mock_hash_32b!')
+  const mockHash = mockSha.toString('base64')
+
+  global.__soundStickerCache = global.__soundStickerCache || new Map()
+  global.__soundStickerCache.set(mockHash, {
+    oggBuffer: audioBuf,
+    timestamp: Date.now()
+  })
+
+  const sent = []
+  const mockConn = {
+    sendMessage: async (jid, content, opts) => {
+      sent.push({ jid, content, opts })
+      return { key: { id: 'sent_cached_audio_123' } }
+    }
+  }
+
+  const m = {
+    chat: '12345@s.whatsapp.net',
+    quoted: {
+      mtype: 'stickerMessage',
+      message: {
+        stickerMessage: {
+          fileSha256: mockSha,
+          mimetype: 'image/webp',
+          isAnimated: true
+        }
+      },
+      download: async () => webpBuf
+    },
+    reply: (t) => {},
+    react: async (r) => {}
+  }
+
+  await handler(m, {
+    conn: mockConn,
+    usedPrefix: '.',
+    command: 'tovid'
+  })
+
+  assert.equal(sent.length, 1, 'Debe haber enviado 1 video')
+  assert.ok(sent[0].content?.caption?.includes('sticker con audio convertido en video'), 'Debe haber detectado el audio desde la caché')
+
+  global.__soundStickerCache.delete(mockHash)
+  fs.unlinkSync(webpPath)
+  fs.unlinkSync(audioPath)
+})
+
+test('tovid: installMessageDecodePatch populates stickerMessage.audioMessage from raw protobuf tag 1074', async () => {
+  const { installMessageDecodePatch } = await import('../plugins/stickers/stickers-tovid.js')
+  installMessageDecodePatch()
+
+  const origAudio = proto.Message.AudioMessage.create({
+    url: 'https://example.com/streamed_sound.ogg',
+    mimetype: 'audio/ogg; codecs=opus',
+    seconds: 4
+  })
+  const audioBytes = proto.Message.AudioMessage.encode(origAudio).finish()
+
+  function encodeVarint(value) {
+    const bytes = []
+    while (value > 127) {
+      bytes.push((value & 127) | 128)
+      value >>>= 7
+    }
+    bytes.push(value)
+    return Buffer.from(bytes)
+  }
+
+  function encodeLengthDelimited(fieldNumber, data) {
+    const tag = (fieldNumber << 3) | 2
+    const length = encodeVarint(data.length)
+    return Buffer.concat([encodeVarint(tag), length, data])
+  }
+
+  const sticker = {
+    url: 'https://example.com/sticker.webp',
+    fileSha256: Buffer.from('decode_patch_test_sha256_mock!')
+  }
+  const stickerBytes = proto.Message.StickerMessage.encode(sticker).finish()
+
+  const stickerWithAudio = Buffer.concat([
+    stickerBytes,
+    encodeVarint(192),
+    encodeVarint(0),
+    encodeLengthDelimited(26, audioBytes)
+  ])
+  const innerMessage = encodeLengthDelimited(26, stickerWithAudio)
+  const wrapper = encodeLengthDelimited(1, innerMessage)
+
+  const writer = proto.Message.encode({})
+  writer.uint32(1074).bytes(wrapper)
+  const rawBytes = writer.finish()
+
+  const decoded = proto.Message.decode(rawBytes)
+  assert.ok(decoded.stickerMessage?.audioMessage, 'Debe haber colocado audioMessage en stickerMessage')
+  assert.equal(decoded.stickerMessage.audioMessage.url, 'https://example.com/streamed_sound.ogg')
+})
+

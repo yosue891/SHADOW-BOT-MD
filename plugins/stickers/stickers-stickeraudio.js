@@ -851,6 +851,12 @@ async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudi
 
 	if (hash) {
 		pendingAudio.set(hash, audioBytes)
+		global.__soundStickerCache = global.__soundStickerCache || new Map()
+		global.__soundStickerCache.set(hash, {
+			audioMessage,
+			oggBuffer: audioConvertido,
+			timestamp: Date.now()
+		})
 	}
 
 	const descripcionSticker = `${packName} • ${authorName}`
