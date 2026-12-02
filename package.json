@@ -12,7 +12,7 @@
   "scripts": {
     "start": "node src/index.js",
     "postinstall": "node tools/fix-baileys.cjs",
-    "test": "node --test tests/*.test.js"
+    "test": "node --max-http-header-size=65536 --test tests/*.test.js"
   },
   "repository": {
     "type": "git",
