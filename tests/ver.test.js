@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import verHandler, { findInnerMedia, downloadMediaPayload } from '../plugins/herramientas/herras-ver.js'
+import crypto from 'crypto'
+import { getMediaKeys } from '@whiskeysockets/baileys'
+import verHandler, { findInnerMedia, downloadMediaPayload, downloadAndroidEncryptedMedia } from '../plugins/herramientas/herras-ver.js'
 
 test('ver: prompts when no quoted message or viewOnce exists', async () => {
   let replied = ''
@@ -75,6 +77,87 @@ test('ver: findInnerMedia extracts media from viewOnceMessage, viewOnceMessageV2
   assert.ok(res3, 'Debe extraer media de v3')
   assert.equal(res3.type, 'audio')
   assert.equal(res3.media.directPath, '/v/3')
+})
+
+test('ver: downloadAndroidEncryptedMedia fetches with Android User-Agent and decrypts AES-256-CBC', async () => {
+  const originalData = Buffer.from('Contenido confidencial de ViewOnce')
+  const mediaKey = crypto.randomBytes(32)
+  const keys = await getMediaKeys(mediaKey, 'image')
+
+  const cipher = crypto.createCipheriv('aes-256-cbc', keys.cipherKey, keys.iv)
+  // WhatsApp agrega un MAC de 10 bytes al final del archivo encriptado en el CDN
+  const encrypted = Buffer.concat([cipher.update(originalData), cipher.final(), crypto.randomBytes(10)])
+
+  let capturedHeaders = null
+  let capturedUrl = null
+  const originalFetch = global.fetch
+
+  global.fetch = async (url, opts) => {
+    capturedUrl = url
+    capturedHeaders = opts?.headers || {}
+    return {
+      ok: true,
+      arrayBuffer: async () => encrypted
+    }
+  }
+
+  try {
+    const media = {
+      url: 'https://mmg.whatsapp.net/mms/image/sample_media',
+      directPath: '/mms/image/sample_media',
+      mediaKey: mediaKey
+    }
+
+    const decrypted = await downloadAndroidEncryptedMedia(media, 'image')
+
+    assert.ok(decrypted, 'Debe retornar el buffer desencriptado')
+    assert.equal(decrypted.toString(), originalData.toString(), 'El contenido desencriptado debe coincidir')
+    assert.equal(capturedHeaders['User-Agent'], 'WhatsApp/2.24.24.78 A', 'Debe simular el User-Agent de Android')
+    assert.equal(capturedHeaders['Host'], 'mmg.whatsapp.net', 'Debe incluir el host correcto')
+    assert.equal(capturedUrl, 'https://mmg.whatsapp.net/mms/image/sample_media')
+  } finally {
+    global.fetch = originalFetch
+  }
+})
+
+test('ver: downloadMediaPayload prioritizes Android direct download over fallbacks', async () => {
+  const originalData = Buffer.from('Video viewOnce desencriptado como Android')
+  const mediaKey = crypto.randomBytes(32)
+  const keys = await getMediaKeys(mediaKey, 'video')
+
+  const cipher = crypto.createCipheriv('aes-256-cbc', keys.cipherKey, keys.iv)
+  const encrypted = Buffer.concat([cipher.update(originalData), cipher.final(), crypto.randomBytes(10)])
+
+  const originalFetch = global.fetch
+  global.fetch = async () => ({
+    ok: true,
+    arrayBuffer: async () => encrypted
+  })
+
+  try {
+    const payload = {
+      media: {
+        url: 'https://mmg.whatsapp.net/mms/video/viewonce_sample',
+        mediaKey: mediaKey
+      },
+      type: 'video'
+    }
+
+    let quotedDownloadCalled = false
+    const quoted = {
+      download: async () => {
+        quotedDownloadCalled = true
+        return Buffer.from('quoted-buffer')
+      }
+    }
+
+    const result = await downloadMediaPayload(payload, quoted, {})
+    assert.ok(result)
+    assert.equal(result.toString(), originalData.toString(), 'Debe haber obtenido el buffer desencriptado de Android')
+    assert.equal(quotedDownloadCalled, false, 'No debió necesitar llamar a quoted.download() si Android tuvo éxito')
+  } finally {
+    global.fetch = originalFetch
+  }
 })
 
 test('ver: handler reveals viewOnce image and sends image to chat with caption', async () => {
