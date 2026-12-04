@@ -1,6 +1,6 @@
 // echo por michigelybam -michis proyecto
 // descargas de mega integradas con scraper propio (megajs) + nexray / CloudRAID fallback
-// Edición navideña Shadow Garden
+// Edición navideña Shadow Garden con optimización de memoria y envío en documento
 
 import axios from "axios";
 import * as cheerio from "cheerio";
@@ -29,6 +29,19 @@ const http = axios.create({
     "Accept-Language": "es-ES,es;q=0.9",
   },
 });
+
+function cleanDownloadsDir() {
+  try {
+    const dir = "./downloads";
+    if (fs.existsSync(dir)) {
+      const files = fs.readdirSync(dir);
+      for (const file of files) {
+        const full = path.join(dir, file);
+        try { fs.unlinkSync(full); } catch {}
+      }
+    }
+  } catch {}
+}
 
 async function loadPage(url) {
   const { data } = await http.get(url);
@@ -183,7 +196,6 @@ export async function searchAnime(query, { maxPages = 8 } = {}) {
           if (synLow.includes(t)) score += 20;
         });
 
-        // Si no se solicitó temporada 2, priorizar temporada 1 / serie principal
         const isS2 = /2nd|season\s*2|temporada\s*2/i.test(titleLow) || /2nd/i.test(slugLow);
         if (!wantsSeason2 && isS2) score -= 15;
         if (wantsSeason2 && isS2) score += 30;
@@ -333,7 +345,6 @@ export async function getAnimeInfo(slugOrUrl) {
 
   episodes.sort((a, b) => a.number - b.number);
 
-  // Extraer temporadas y animes relacionados
   const seasons = [];
   const seenSeasons = new Set([slug]);
   $("a[href*='/media/']").each((_, a) => {
@@ -370,7 +381,7 @@ export async function getAnimeInfo(slugOrUrl) {
   };
 }
 
-// FUENTES Y DESCARGAS DE EPISODIOS
+// FUENTES Y DESCARGAS DE EPISODIOS (Extrae todos los servidores y enlaces directos)
 
 export async function getEpisodeSources(slugOrUrl, episode = null) {
   let episodeUrl;
@@ -398,67 +409,68 @@ export async function getEpisodeSources(slugOrUrl, episode = null) {
 
   function addDownload(url, server = "Desconocido", language = "N/A") {
     const finalUrl = abs(url, episodeUrl);
-
     if (!finalUrl || !/^https?:\/\//i.test(finalUrl)) return;
-
     if (downloads.some(d => d.url === finalUrl)) return;
+    downloads.push({ server, language, url: finalUrl });
+  }
 
-    downloads.push({
-      server,
-      language,
-      url: finalUrl,
-    });
+  function addEmbed(url, server = "Embed") {
+    const finalUrl = abs(url, episodeUrl);
+    if (finalUrl && !embeds.some(e => e.url === finalUrl)) {
+      embeds.push({ server, url: finalUrl });
+    }
   }
 
   function addSource(url, referer) {
     const finalUrl = abs(url, referer);
     if (!finalUrl) return;
-
     const type = /\.m3u8(?:[?#]|$)/i.test(finalUrl)
       ? "hls"
       : /\.mp4(?:[?#]|$)/i.test(finalUrl)
         ? "mp4"
         : null;
-
     if (!type || sources.some(s => s.url === finalUrl)) return;
-
     sources.push({ url: finalUrl, type, referer });
   }
 
-  function addEmbed(url) {
-    const finalUrl = abs(url, episodeUrl);
-
-    if (finalUrl && !embeds.some(e => e.url === finalUrl)) {
-      embeds.push({ url: finalUrl });
+  // 1. Extraer del JSON incrustado de SvelteKit
+  const serverUrlRegex = /\{server:\s*"([^"]+)",url:\s*"([^"]+)"\}/g;
+  let sm;
+  while ((sm = serverUrlRegex.exec(data)) !== null) {
+    const sName = sm[1];
+    const sUrl = sm[2];
+    if (sUrl.includes("mega.nz") || sUrl.includes("1fichier") || (sUrl.includes("mp4upload.com/") && !sUrl.includes("embed-"))) {
+      addDownload(sUrl, sName);
+    } else {
+      addEmbed(sUrl, sName);
     }
   }
 
-  $("a[href], iframe[src], video[src], source[src]")
-    .each((_, el) => {
-      const tag = el.tagName.toLowerCase();
-      const url = $(el).attr("href") || $(el).attr("src");
-      if (!url) return;
+  // 2. Extraer del DOM
+  $("a[href], iframe[src], video[src], source[src]").each((_, el) => {
+    const tag = el.tagName.toLowerCase();
+    const url = $(el).attr("href") || $(el).attr("src");
+    if (!url) return;
 
-      const text = clean($(el).text() + " " +
-        $(el).attr("title") + " " +
-        $(el).attr("class"));
+    const text = clean($(el).text() + " " + $(el).attr("title") + " " + $(el).attr("class"));
 
-      if (/mega\.nz\/file\//i.test(url)) {
-        addDownload(url, "Mega", /dub/i.test(text) ? "DUB" : "SUB");
-      } else if (/1fichier/i.test(url)) {
-        addDownload(url, "1Fichier");
-      } else if (/transferit/i.test(url)) {
-        addDownload(url, "TransferIt");
-      } else if (/mp4upload/i.test(url)) {
-        addDownload(url, "MP4Upload");
-      } else if (tag === "iframe") {
-        addEmbed(url);
-      } else {
-        addSource(url, episodeUrl);
-      }
-    });
+    if (/mega\.nz\/file\//i.test(url)) {
+      addDownload(url, "Mega", /dub/i.test(text) ? "DUB" : "SUB");
+    } else if (/1fichier/i.test(url)) {
+      addDownload(url, "1Fichier");
+    } else if (/transferit/i.test(url)) {
+      addDownload(url, "TransferIt");
+    } else if (/mp4upload/i.test(url)) {
+      if (url.includes("embed-")) addEmbed(url, "MP4Upload");
+      else addDownload(url, "MP4Upload");
+    } else if (tag === "iframe") {
+      addEmbed(url);
+    } else {
+      addSource(url, episodeUrl);
+    }
+  });
 
-  // Buscar enlaces MEGA declarados en el HTML
+  // 3. Buscar enlaces MEGA declarados en el HTML crudo
   const rawHtml = data
     .replace(/\\u002F/g, "/")
     .replace(/\\\//g, "/")
@@ -472,28 +484,21 @@ export async function getEpisodeSources(slugOrUrl, episode = null) {
     addDownload(url, "Mega");
   }
 
-  // Inspección de reproductores externos
-  for (const embed of embeds) {
+  // 4. Extraer enlace MP4 directo de MP4Upload para streaming ultra rápido
+  let directMp4 = null;
+  const mp4Embed = embeds.find(e => e.server === "MP4Upload" || e.url.includes("mp4upload.com/embed-"));
+  if (mp4Embed) {
     try {
-      const response = await axios.get(embed.url, {
-        timeout: 15000,
-        headers: {
-          "User-Agent": USER_AGENT,
-          Referer: episodeUrl,
-        },
+      const embedRes = await axios.get(mp4Embed.url, {
+        headers: { "Referer": BASE, "User-Agent": USER_AGENT },
+        timeout: 6000
       });
-
-      const player = cheerio.load(response.data);
-
-      player("video[src], video source[src], source[src]")
-        .each((_, el) => {
-          addSource(player(el).attr("src"), embed.url);
-        });
-    } catch (error) {
-      embed.error = error.response?.status
-        ? `HTTP ${error.response.status}`
-        : error.message;
-    }
+      const match = embedRes.data.match(/https?:\/\/[a-zA-Z0-9.:-]+\/d\/[a-zA-Z0-9_-]+\/video\.mp4/);
+      if (match) {
+        directMp4 = match[0];
+        sources.unshift({ url: directMp4, type: "mp4", referer: "https://www.mp4upload.com/" });
+      }
+    } catch {}
   }
 
   return {
@@ -501,6 +506,7 @@ export async function getEpisodeSources(slugOrUrl, episode = null) {
     sources,
     embeds,
     downloads,
+    directMp4,
   };
 }
 
@@ -605,7 +611,7 @@ async function downloadFile(
         fs.createWriteStream(output, { flags: "a" })
       );
     } catch {
-      // Conexión cortada: se reintenta desde donde quedó
+      // Conexión cortada
     }
 
     downloaded = fs.statSync(output).size;
@@ -896,7 +902,34 @@ export async function downloadMega(
   };
 }
 
-// DESCARGA DE MEGA PROPIA CON megajs (Scraper propio sin depender de APIs de terceros)
+// DESCARGA DE MEGA EN MEMORIA BUFFER (Sin tocar disco para evitar ENOSPC)
+
+export async function downloadMegaBuffer(megaUrl) {
+  if (!MEGA_RE.test(megaUrl)) {
+    throw new Error("Enlace MEGA inválido");
+  }
+
+  const file = MegaFile.fromURL(megaUrl);
+  await file.loadAttributes();
+
+  if (file.directory) {
+    throw new Error("El enlace es una carpeta de MEGA, no un archivo");
+  }
+
+  const buffer = await file.downloadBuffer();
+  const size = buffer.length;
+
+  return {
+    success: true,
+    buffer,
+    filename: file.name || "anime.mp4",
+    filesize: `${(size / (1024 * 1024)).toFixed(2)} MB`,
+    size,
+    mimetype: "video/mp4",
+  };
+}
+
+// DESCARGA DE MEGA A DISCO CON megajs
 
 export async function downloadMegaNative(
   megaUrl,
@@ -938,8 +971,16 @@ export async function downloadMegaNative(
   };
 }
 
-// Descarga híbrida de MEGA: intenta scraper propio con megajs primero, luego Nexray/CloudRAID
+// Descarga híbrida de MEGA (Primero en memoria buffer para evitar ENOSPC, luego disco/Nexray)
 export async function downloadMegaHybrid(megaUrl, opts = {}) {
+  // 1. Intentar descargar en buffer (RAM) directamente para velocidad máxima y 0 uso de disco
+  try {
+    return await downloadMegaBuffer(megaUrl);
+  } catch (errBuffer) {
+    console.warn("[MEGA Buffer] No se pudo descargar en buffer:", errBuffer?.message);
+  }
+
+  // 2. Intentar streaming a disco con megajs
   try {
     return await downloadMegaNative(megaUrl, opts);
   } catch (errNative) {
@@ -969,21 +1010,45 @@ export async function downloadByName(
 
   if (!results.length) throw new Error(`No encontré "${query}"`);
 
-  // El título más corto suele ser la serie principal
   const anime = [...results].sort(
     (a, b) => a.title.length - b.title.length
   )[0];
 
-  // 2. Entrar al episodio y sacar los enlaces MEGA
-  const links = await getMegaLinks(anime.slug, episode);
+  // 2. Extraer fuentes y comprobar si hay enlace directo ultra rápido
+  const sourcesData = await getEpisodeSources(anime.slug, episode);
+
+  if (sourcesData.directMp4) {
+    try {
+      const res = await axios.get(sourcesData.directMp4, {
+        headers: { "Referer": "https://www.mp4upload.com/", "User-Agent": USER_AGENT },
+        responseType: "arraybuffer",
+        timeout: 45000
+      });
+      const buffer = Buffer.from(res.data);
+      return {
+        anime: anime.title,
+        slug: anime.slug,
+        episode,
+        language: "SUB",
+        buffer,
+        size: buffer.length,
+        filesize: `${(buffer.length / (1024 * 1024)).toFixed(2)} MB`,
+        filename: `${anime.slug}-${String(episode).padStart(2, "0")}.mp4`
+      };
+    } catch {}
+  }
+
+  // 3. Entrar al episodio y sacar los enlaces MEGA
+  const links = (sourcesData.downloads || []).filter(
+    d => d.server === "Mega" && MEGA_RE.test(d.url)
+  );
 
   if (!links.length) {
     throw new Error(
-      `${anime.title} episodio ${episode}: no hay enlaces MEGA`
+      `${anime.title} episodio ${episode}: no hay enlaces directos ni MEGA`
     );
   }
 
-  // SUB primero, DUB después
   links.sort(
     (a, b) => (a.language === "SUB" ? 0 : 1) - (b.language === "SUB" ? 0 : 1)
   );
@@ -1089,6 +1154,8 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
     return m.reply(`🎅 *[NAVIDAD]* Por favor, usa solo el nombre del anime para la búsqueda y selecciona el capítulo en el menú desplegable.\n\nEjemplo: *${usedPrefix}anime ${searchQuery}* ❄️`);
   }
 
+  cleanDownloadsDir();
+
   try {
     await conn.sendMessage(m.chat, { react: { text: '❄️', key: m.key } }).catch(() => null);
 
@@ -1102,14 +1169,14 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       m.reply(`⏳ *[NAVIDAD]* Buscando y descargando capítulo *${directDescarga.episode}* de *"${directDescarga.query}"*... 🎁`);
       try {
         const dlResult = await downloadByName(text);
-        if (dlResult && dlResult.file && fs.existsSync(dlResult.file)) {
-          const stats = fs.statSync(dlResult.file);
+        if (dlResult && (dlResult.buffer || (dlResult.file && fs.existsSync(dlResult.file)))) {
+          const contentBuf = dlResult.buffer || fs.readFileSync(dlResult.file);
           const caption = [
             `╭───┈ 🎄 *\`SHADOW ANIME • NAVIDEÑO\`* 🎅`,
             `│ ❄️ *Anime:* ${dlResult.anime}`,
             `│ 📺 *Capítulo:* ${dlResult.episode}`,
             `│ 🗣️ *Audio:* ${dlResult.language || 'SUB'}`,
-            `│ 📦 *Tamaño:* ${dlResult.filesize || `${(stats.size / (1024 * 1024)).toFixed(2)} MB`}`,
+            `│ 📦 *Tamaño:* ${dlResult.filesize || `${(contentBuf.length / (1024 * 1024)).toFixed(2)} MB`}`,
             `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
             `🎁 _« ¡Que disfrutes tu capítulo en esta mágica Navidad de Sombras! »_ ❄️`
           ].join('\n');
@@ -1118,7 +1185,7 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
             await conn.sendMessage(
               m.chat,
               {
-                document: fs.readFileSync(dlResult.file),
+                document: contentBuf,
                 fileName: dlResult.filename || `${dlResult.slug}-ep${dlResult.episode}.mp4`,
                 mimetype: 'video/mp4',
                 caption
@@ -1127,7 +1194,7 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
             );
             await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
           } finally {
-            if (fs.existsSync(dlResult.file)) {
+            if (dlResult.file && fs.existsSync(dlResult.file)) {
               try { fs.unlinkSync(dlResult.file); } catch {}
             }
           }
@@ -1176,7 +1243,7 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       genres: fullInfo?.genres || [],
     };
 
-    // Guardar en caché permanente indexado por slug (sin tiempo de expiración)
+    // Guardar en caché permanente indexado por slug (sin expiración)
     global.animeSearches = global.animeSearches || {};
     global.animeSearches[animeSlug] = anime;
 
@@ -1197,7 +1264,7 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       });
     }
 
-    // 2. Sección de TODOS los capítulos disponibles (divididos en bloques si son muchos)
+    // 2. Sección de TODOS los capítulos disponibles
     if (animeEpisodesList.length > 0) {
       const CHUNK_SIZE = 25;
       for (let i = 0; i < animeEpisodesList.length; i += CHUNK_SIZE) {
@@ -1265,7 +1332,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       `🎅 *Selecciona un capítulo o temporada en el menú desplegable para disfrutarlo en esta Navidad:* ❄️`
     ].join('\n');
 
-    // Preparar imagen para cabecera interactiva
     let media = null;
     if (anime.image) {
       try {
@@ -1277,7 +1343,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
           );
         }
       } catch (errMedia) {
-        console.warn('[anime-media] No se pudo preparar imagen interactiva:', errMedia?.message);
         media = null;
       }
     }
@@ -1327,7 +1392,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       contextInfo: { mentionedJid: [m.sender], forwardingScore: 777, isForwarded: true }
     };
 
-    // Intentar enviar mediante relayMessage (menú interactivo select igual al menú principal)
     let sentRelay = false;
     try {
       await conn.relayMessage(
@@ -1340,7 +1404,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       console.warn('[anime-relay] Falló relayMessage, usando fallback estándar:', eRelay?.message);
     }
 
-    // Fallback estándar si relayMessage no fue soportado
     if (!sentRelay) {
       const displayEpisodes = animeEpisodesList.slice(0, 10);
       const episodeButtons = displayEpisodes.map(ep => ({
@@ -1415,12 +1478,13 @@ handler.before = async (m, { conn, usedPrefix }) => {
       const epNum = parseInt(id.substring(lastUnderscore + 1), 10);
       if (!slug || isNaN(epNum)) return;
 
+      cleanDownloadsDir();
+
       await conn.sendMessage(m.chat, { react: { text: '⏳', key: m.key } }).catch(() => null);
 
       global.animeSearches = global.animeSearches || {};
       let animeData = global.animeSearches[slug];
 
-      // Sin tiempo de expiración: si no está en memoria, se recupera al vuelo
       if (!animeData) {
         try {
           animeData = await getAnimeInfo(slug);
@@ -1433,59 +1497,33 @@ handler.before = async (m, { conn, usedPrefix }) => {
       await conn.sendMessage(
         m.chat,
         {
-          text: `⏳ *[NAVIDAD]* Obteniendo Capítulo *${epNum}* de *${animeTitle}*... ❄️\n> Por favor espera unos momentos mientras descargamos tu regalo navideño 🎁`
+          text: `⏳ *[NAVIDAD]* Obteniendo Capítulo *${epNum}* de *${animeTitle}* a máxima velocidad... ❄️\n> Por favor espera unos momentos mientras descargamos tu regalo navideño 🎁`
         },
         { quoted: m }
       );
 
-      const { sources, downloads } = await getEpisodeSources(slug, epNum);
+      const { sources, downloads, directMp4 } = await getEpisodeSources(slug, epNum);
 
-      // Probar fuente directa MP4 / HLS si existe
-      const directSource = sources.find(s => s.type === "mp4" || s.type === "hls");
-      if (directSource && directSource.type === "mp4") {
+      let mediaSent = false;
+
+      // MÉTODO 1: Descarga directa MP4 en memoria (Ultra rápido, sin uso de disco para evitar ENOSPC)
+      if (directMp4) {
         try {
-          await conn.sendMessage(
-            m.chat,
-            {
-              document: { url: directSource.url },
-              fileName: `${animeTitle} - Ep ${epNum}.mp4`,
-              mimetype: 'video/mp4',
-              caption: `🎄 *ANIME NAVIDEÑO • SHADOW GARDEN* 🎅\n\n🎬 *${animeTitle}*\n📺 *Capítulo:* ${epNum}\n❄️ *¡Feliz Navidad y que disfrutes el episodio!* 🎁`
-            },
-            { quoted: m }
-          );
-          await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
-          return;
-        } catch (directErr) {
-          console.warn('[anime-ep] Error enviando documento directo, probando alternativas:', directErr?.message);
-        }
-      }
+          const res = await axios.get(directMp4, {
+            headers: { "Referer": "https://www.mp4upload.com/", "User-Agent": USER_AGENT },
+            responseType: "arraybuffer",
+            timeout: 60000,
+            maxContentLength: 200 * 1024 * 1024
+          });
 
-      // Probar enlaces MEGA con scraper propio (megajs) + fallback a Nexray/CloudRAID
-      const megaLinks = downloads.filter(d => d.server === "Mega" && MEGA_RE.test(d.url));
-      if (megaLinks.length > 0) {
-        megaLinks.sort((a, b) => (a.language === "SUB" ? 0 : 1) - (b.language === "SUB" ? 0 : 1));
-        const filename = `${slug}-${String(epNum).padStart(2, "0")}.mp4`;
-        let downloadedFile = null;
-
-        for (const link of megaLinks) {
-          try {
-            downloadedFile = await downloadMegaHybrid(link.url, { filename });
-            if (downloadedFile?.file && fs.existsSync(downloadedFile.file)) break;
-          } catch (megaErr) {
-            console.warn('[anime-ep] Error descargando link MEGA:', megaErr?.message);
-          }
-        }
-
-        if (downloadedFile?.file && fs.existsSync(downloadedFile.file)) {
-          try {
-            const stats = fs.statSync(downloadedFile.file);
+          if (res.status === 200 && res.data?.length > 0) {
+            const buf = Buffer.from(res.data);
             const caption = [
               `╭───┈ 🎄 *\`SHADOW ANIME • NAVIDEÑO\`* 🎅`,
               `│ ❄️ *Anime:* ${animeTitle}`,
               `│ 📺 *Capítulo:* ${epNum}`,
-              `│ 🗣️ *Audio:* ${downloadedFile.language || 'SUB'}`,
-              `│ 📦 *Tamaño:* ${downloadedFile.filesize || `${(stats.size / (1024 * 1024)).toFixed(2)} MB`}`,
+              `│ ⚡ *Servidor:* Directo Ultra Rápido`,
+              `│ 📦 *Tamaño:* ${(buf.length / (1024 * 1024)).toFixed(2)} MB`,
               `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
               `🎁 _« ¡Que disfrutes tu regalo en esta Navidad de Sombras! »_ ❄️`
             ].join('\n');
@@ -1493,34 +1531,83 @@ handler.before = async (m, { conn, usedPrefix }) => {
             await conn.sendMessage(
               m.chat,
               {
-                document: fs.readFileSync(downloadedFile.file),
-                fileName: downloadedFile.filename || `${slug}-ep${epNum}.mp4`,
+                document: buf,
+                fileName: `${slug}-ep${epNum}.mp4`,
                 mimetype: 'video/mp4',
                 caption
               },
               { quoted: m }
             );
             await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
+            mediaSent = true;
             return;
-          } finally {
-            if (fs.existsSync(downloadedFile.file)) {
-              try { fs.unlinkSync(downloadedFile.file); } catch {}
+          }
+        } catch (errDirect) {
+          console.warn('[anime-ep] Falló descarga directa ultra rápida, probando alternativas:', errDirect?.message);
+        }
+      }
+
+      // MÉTODO 2: Descarga MEGA en Buffer de memoria (Evita ENOSPC de disco)
+      const megaLinks = downloads.filter(d => d.server === "Mega" && MEGA_RE.test(d.url));
+      if (!mediaSent && megaLinks.length > 0) {
+        megaLinks.sort((a, b) => (a.language === "SUB" ? 0 : 1) - (b.language === "SUB" ? 0 : 1));
+        const filename = `${slug}-${String(epNum).padStart(2, "0")}.mp4`;
+
+        for (const link of megaLinks) {
+          try {
+            const megaResult = await downloadMegaHybrid(link.url, { filename });
+
+            if (megaResult?.buffer || (megaResult?.file && fs.existsSync(megaResult.file))) {
+              const contentBuf = megaResult.buffer || fs.readFileSync(megaResult.file);
+              const caption = [
+                `╭───┈ 🎄 *\`SHADOW ANIME • NAVIDEÑO\`* 🎅`,
+                `│ ❄️ *Anime:* ${animeTitle}`,
+                `│ 📺 *Capítulo:* ${epNum}`,
+                `│ 🗣️ *Audio:* ${megaResult.language || 'SUB'}`,
+                `│ 📦 *Tamaño:* ${megaResult.filesize || `${(contentBuf.length / (1024 * 1024)).toFixed(2)} MB`}`,
+                `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
+                `🎁 _« ¡Que disfrutes tu regalo en esta Navidad de Sombras! »_ ❄️`
+              ].join('\n');
+
+              await conn.sendMessage(
+                m.chat,
+                {
+                  document: contentBuf,
+                  fileName: megaResult.filename || `${slug}-ep${epNum}.mp4`,
+                  mimetype: 'video/mp4',
+                  caption
+                },
+                { quoted: m }
+              );
+              await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
+              mediaSent = true;
+              return;
             }
+          } catch (megaErr) {
+            console.warn('[anime-ep] Error con link MEGA:', megaErr?.message);
+            cleanDownloadsDir();
           }
         }
       }
 
-      // Si no se pudo descargar en el servidor o supera el límite, entregar enlaces disponibles
-      if (downloads.length > 0) {
-        let msg = `🎄 *ANIME NAVIDEÑO • SHADOW GARDEN* 🎅\n\n`;
-        msg += `🎬 *${animeTitle}*\n`;
-        msg += `📺 *Capítulo:* ${epNum}\n\n`;
+      // MÉTODO 3: Entrega directa de enlaces con streaming si el servidor tiene poco espacio o la descarga falló
+      if (downloads.length > 0 || directMp4) {
+        let msg = `╭───┈ 🎄 *\`SHADOW ANIME • NAVIDEÑO\`* 🎅\n`;
+        msg += `│ ❄️ *Anime:* ${animeTitle}\n`;
+        msg += `│ 📺 *Capítulo:* ${epNum}\n`;
+        msg += `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─\n\n`;
+
+        if (directMp4) {
+          msg += `⚡ *Descarga Directa Ultra Rápida:* \n${directMp4}\n\n`;
+        }
+
         msg += `🎁 *Enlaces de descarga navideños disponibles:* ❄️\n\n`;
         downloads.forEach(d => {
           msg += `🔹 *${d.server}* (${d.language || 'N/A'}): ${d.url}\n`;
         });
+
         await conn.sendMessage(m.chat, { text: msg }, { quoted: m });
-        await conn.sendMessage(m.chat, { react: { text: '🔗', key: m.key } }).catch(() => null);
+        await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
         return;
       }
 
@@ -1596,8 +1683,15 @@ handler.before = async (m, { conn, usedPrefix }) => {
     }
 
   } catch (e) {
+    cleanDownloadsDir();
     console.error('[anime-buttons] Error:', e);
-    m.reply('💥 ❄️ Error al procesar tu selección en esta Navidad: ' + (e.message || e));
+
+    // Si ocurre un error de espacio en disco (ENOSPC), responder amigablemente sin romper
+    if (e.code === 'ENOSPC' || e.message?.includes('ENOSPC')) {
+      m.reply('❄️ *[AVISO NAVIDEÑO]* El servidor no tiene suficiente espacio libre en disco para procesar este archivo temporalmente.\n> Se ha liberado la memoria caché. Por favor intenta descargar de nuevo o usa los enlaces directos.');
+    } else {
+      m.reply('💥 ❄️ Error al procesar tu selección en esta Navidad: ' + (e.message || e));
+    }
   }
 };
 
