@@ -536,7 +536,7 @@ export async function handler(chatUpdate) {
 
     if (typeof m.text !== "string") m.text = "";
 
-    const nuevoNombre = m.pushName || (typeof this.getName === "function" ? await this.getName(m.sender).catch?.(() => "") : "");
+    const nuevoNombre = m.pushName || (typeof this.getName === "function" ? await Promise.resolve(this.getName(m.sender)).catch(() => "") : "");
     if (typeof nuevoNombre === "string" && nuevoNombre.trim() && nuevoNombre !== user.name) {
         user.name = nuevoNombre;
     }
