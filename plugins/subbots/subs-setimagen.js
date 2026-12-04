@@ -40,27 +40,22 @@ const handler = async (m, { conn, command }) => {
       }, { quoted: m })
     }
 
-   
     await conn.sendMessage(m.chat, {
       react: { text: '🕓', key: m.key }
     })
 
-    
     const media = await q.download()
     if (!media) throw new Error('❌ No se pudo descargar la imagen.')
 
-    
     const tempDir = './tmp'
     if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir)
     const { ext } = await fileTypeFromBuffer(media) || { ext: 'png' }
     const tempPath = path.join(tempDir, `banner_${Date.now()}.${ext}`)
     fs.writeFileSync(tempPath, media)
 
-   
     const uploadedUrl = await uploadToFreeImageHost(media)
     if (!uploadedUrl) throw new Error('❒ Error al subir la imagen.')
 
-    
     const config = fs.existsSync(configPath)
       ? JSON.parse(fs.readFileSync(configPath))
       : {}
@@ -75,7 +70,6 @@ const handler = async (m, { conn, command }) => {
       react: { text: '✅', key: m.key }
     })
 
-    
     fs.unlinkSync(tempPath)
 
   } catch (err) {

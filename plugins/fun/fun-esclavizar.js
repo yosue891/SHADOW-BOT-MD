@@ -8,7 +8,7 @@ import {
 const handler = async (m, { conn, text, command, usedPrefix }) => {
   if (!global.db.data) global.db.data = {}
   if (!global.db.data.users) global.db.data.users = {}
-  
+
   if (!global.db.data.users[m.sender]) global.db.data.users[m.sender] = {}
   if (!global.db.data.users[m.sender].esclavos) global.db.data.users[m.sender].esclavos = []
 
@@ -109,7 +109,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
 
     if (accion === 'aceptar') {
       let actuales = global.db.data.users[amoJid].esclavos
-      
+
       if (actuales.includes(esclavoJid)) {
         return conn.reply(m.chat, `Ya aceptaste tu destino anteriormente, ya eres su esclavo.`, m)
       }
@@ -119,7 +119,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
       }
 
       global.db.data.users[amoJid].esclavos.push(esclavoJid)
-      
+
       if (global.db.write) await global.db.write()
 
       return conn.reply(m.chat, `bueno @${esclavoJid.split('@')[0]} te quedaste como esclavo de ${nombreAmo} bueno ya que ahora te morirás de hambre xd`, m, { mentions: [esclavoJid, amoJid] })
@@ -207,7 +207,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
     if (decision === 'si') {
       if (global.db.data.users[amoJid] && global.db.data.users[amoJid].esclavos) {
         global.db.data.users[amoJid].esclavos = global.db.data.users[amoJid].esclavos.filter(id => id !== esclavoJid)
-        
+
         if (global.db.write) await global.db.write()
       }
       if (m.react) await m.react('🕊️')

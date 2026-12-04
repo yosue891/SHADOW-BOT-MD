@@ -93,10 +93,9 @@ async function composeSubBotCardImage(conn, bot) {
     const ctx = canvas.getContext("2d")
 
     if (ppImg) {
-      // Fondo atmosférico usando la foto de perfil del subbot
+
       ctx.drawImage(ppImg, 0, 0, W, H)
 
-      // Capa oscura translúcida para contraste
       const grad = ctx.createLinearGradient(0, 0, 0, H)
       grad.addColorStop(0, "rgba(5, 10, 25, 0.45)")
       grad.addColorStop(0.5, "rgba(10, 15, 30, 0.25)")
@@ -104,12 +103,10 @@ async function composeSubBotCardImage(conn, bot) {
       ctx.fillStyle = grad
       ctx.fillRect(0, 0, W, H)
 
-      // Avatar circular centrado con la foto de perfil nítida del subbot
       const r = Math.round(W * 0.28)
       const cx = Math.round(W / 2)
       const cy = Math.round(H / 2)
 
-      // Resplandor exterior neón
       ctx.save()
       ctx.shadowColor = "rgba(0, 229, 255, 0.85)"
       ctx.shadowBlur = 24
@@ -119,13 +116,11 @@ async function composeSubBotCardImage(conn, bot) {
       ctx.fill()
       ctx.restore()
 
-      // Borde dorado
       ctx.beginPath()
       ctx.arc(cx, cy, r + 3.5, 0, Math.PI * 2)
       ctx.fillStyle = "#FFD700"
       ctx.fill()
 
-      // Recorte circular con la foto de perfil
       ctx.save()
       ctx.beginPath()
       ctx.arc(cx, cy, r, 0, Math.PI * 2)
@@ -133,13 +128,11 @@ async function composeSubBotCardImage(conn, bot) {
       ctx.drawImage(ppImg, cx - r, cy - r, r * 2, r * 2)
       ctx.restore()
 
-      // Corona / emblema superior sobre el avatar
       drawCrown(ctx, cx, cy - r + Math.round(r * 0.1), r * 0.95, r * 0.58)
 
       return canvas.toBuffer("image/jpeg", { quality: 0.92 })
     }
 
-    // Si no tiene foto de perfil cargada, generar tarjeta con fallback
     let bg = null
     try {
       const res = await axios.get(fallbackImage, { responseType: 'arraybuffer', timeout: 5000 })

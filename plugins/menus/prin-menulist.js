@@ -50,8 +50,6 @@ let handler = async (m, { conn, usedPrefix: _p }) => {
       return 'Buenas noches 🌙'
     }
 
-
-
     const _package = JSON.parse((await fsp.readFile(join(__dirname, '../package.json')).catch(() => '{}')).toString())
     const userData = (global.db?.data?.users?.[m.sender]) || {}
     const exp = userData.exp || 0

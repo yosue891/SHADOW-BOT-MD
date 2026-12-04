@@ -8,7 +8,7 @@ import * as baileys from '@whiskeysockets/baileys'
 const Writer = pb.Writer || pb.default?.Writer
 
 const COLOR_PRESETS = {
-	// Español
+
 	rosa: 'ff69b4',
 	rosado: 'ff69b4',
 	azul: '1e90ff',
@@ -22,7 +22,7 @@ const COLOR_PRESETS = {
 	blanco: 'f5f6fa',
 	cyan: '00bcd4',
 	dorado: 'ffd700',
-	// Inglés / Originales
+
 	pink: 'ff69b4',
 	biru: '1e90ff',
 	ungu: '9b59b6',

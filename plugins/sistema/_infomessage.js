@@ -70,7 +70,6 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
   const newlink = `> ❀ El enlace del grupo ha sido restablecido.\n> ✦ Acción hecha por:\n> » ${actorMention}`
   const status = `> ❀ El grupo ha sido ${m.messageStubParameters?.[0] == 'on' ? '*cerrado*' : '*abierto*'} Por ${actorMention}\n> ✦ Ahora ${m.messageStubParameters?.[0] == 'on' ? '*solo admins*' : '*todos*'} pueden enviar mensaje.`
 
-  // Extraer participantes objetivo para acciones de administración (promote / demote)
   const rawTargets = Array.isArray(m.messageStubParameters) && m.messageStubParameters.length
     ? m.messageStubParameters
     : (m.messageStubParameters ? [m.messageStubParameters] : [])
@@ -118,12 +117,12 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
   } else if (m.messageStubType == 30) {
     await this.sendMessage(m.chat, { text: noadmingp, contextInfo: { ...rcanalBase, mentionedJid: adminMentions } }, { quoted: null })
     return
-  } else { 
+  } else {
     if (m.messageStubType == 2) return
     console.log({
       messageStubType: m.messageStubType,
       messageStubParameters: m.messageStubParameters,
-      type: WAMessageStubType[m.messageStubType], 
+      type: WAMessageStubType[m.messageStubType],
     })
   }
 }

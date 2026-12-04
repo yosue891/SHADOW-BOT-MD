@@ -20,7 +20,6 @@ const handler = async (m, { args, text, conn }) => {
     let titulo = 'Video de Facebook'
     let duracion = ''
 
-    // 1. Proveedor Principal: OrbitX Space API
     try {
       const res = await fetch(ORBITX_FB_URL, {
         method: 'POST',
@@ -47,7 +46,6 @@ const handler = async (m, { args, text, conn }) => {
       console.warn('[ORBITX FB ERROR]:', errOrbitx?.message || errOrbitx)
     }
 
-    // 2. Respaldo secundario: Alyacore Facebook API
     if (!videoUrl) {
       try {
         const alyaRes = await fetch(

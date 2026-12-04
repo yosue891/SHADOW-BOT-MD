@@ -1,4 +1,4 @@
-import { useMultiFileAuthState, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, generateWAMessageFromContent, prepareWAMessageMedia } from '@whiskeysockets/baileys'
+import { makeCacheableSignalKeyStore, fetchLatestBaileysVersion, generateWAMessageFromContent, prepareWAMessageMedia } from '@whiskeysockets/baileys'
 import qrcode from 'qrcode'
 import NodeCache from 'node-cache'
 import fs from 'fs'
@@ -6,22 +6,16 @@ import path from 'path'
 import { fileURLToPath, pathToFileURL } from 'url'
 import pino from 'pino'
 import chalk from 'chalk'
-import { open } from 'lmdb'
 import { makeWASocket } from '../../lib/simple.js'
+import { createKV, useSQLiteAuthState, clearSQLiteSession } from '../../lib/sqlite-db.js'
+import { peekGroup } from '../../lib/group-cache.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const PAIRING_CODE_TTL_MS = 45000
 const QR_TTL_MS = 45000
 
-const lmdbPath = path.resolve(process.cwd(), 'database/lmdb_store')
-if (!fs.existsSync(path.dirname(lmdbPath))) {
-  fs.mkdirSync(path.dirname(lmdbPath), { recursive: true })
-}
-const dbLmdb = open({
-  path: lmdbPath,
-  compression: true
-})
+const dbSubbots = createKV('subbots')
 
 const BANNER_URL = 'https://files.catbox.moe/owpjte.jpg'
 
@@ -285,7 +279,7 @@ async function sendPairingInteractiveImage(conn, chatId, { bodyText, code, image
 }
 
 let handler = async (m, { conn, args, usedPrefix, command }) => {
-  const isEnabled = await dbLmdb.get('setting_jadibotmd')
+  const isEnabled = dbSubbots.get('setting_jadibotmd')
   if (isEnabled === false) return m.reply(`ꕥ El Comando *${command}* está desactivado temporalmente.`)
 
   const now = Date.now()
@@ -293,7 +287,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
   const cooldownMs = isCodeCommand ? 60000 : 120000
 
   const userKey = `user_${m.sender}`
-  const userData = (await dbLmdb.get(userKey)) || {}
+  const userData = dbSubbots.get(userKey) || {}
   const lastUse = isCodeCommand ? (userData.lastCodeRequest || 0) : (userData.Subs || 0)
   const remaining = cooldownMs - (now - lastUse)
 
@@ -326,21 +320,21 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
   if (!fs.existsSync(pathMichiJadiBot)) fs.mkdirSync(pathMichiJadiBot, { recursive: true })
 
-  MichiJBOptions.pathMichiJadiBot = pathMichiJadiBot
-  MichiJBOptions.m = m
-  MichiJBOptions.conn = conn
-  MichiJBOptions.args = [...args]
-  MichiJBOptions.usedPrefix = usedPrefix
-  MichiJBOptions.command = command
-  MichiJBOptions.pairingPhoneNumber = pairingNumber
-  MichiJBOptions.fromCommand = true
-
   if (isCodeCommand) userData.lastCodeRequest = now
   else userData.Subs = now
 
-  await dbLmdb.put(userKey, userData)
+  dbSubbots.put(userKey, userData)
 
-  await MichiJadiBot(MichiJBOptions)
+  await MichiJadiBot({
+    pathMichiJadiBot,
+    m,
+    conn,
+    args: [...args],
+    usedPrefix,
+    command,
+    pairingPhoneNumber,
+    fromCommand: true
+  })
 }
 
 handler.help = ['qr', 'code']
@@ -367,6 +361,7 @@ export async function MichiJadiBot(options) {
   }
 
   if (mcode && args[0] === undefined) {
+    clearSQLiteSession(pathMichiJadiBot)
     try { fs.rmSync(pathMichiJadiBot, { recursive: true, force: true }) } catch {}
   }
 
@@ -390,7 +385,7 @@ export async function MichiJadiBot(options) {
     console.error('[SUB-BOT] No se pudo obtener la versión reciente de WhatsApp Web:', e.message)
   }
   const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 120, useClones: false })
-  const { state, saveCreds } = await useMultiFileAuthState(pathMichiJadiBot)
+  const { state, saveCreds } = await useSQLiteAuthState(pathMichiJadiBot)
   const connectionOptions = {
     logger: pino({ level: 'fatal' }),
     printQRInTerminal: false,
@@ -398,11 +393,13 @@ export async function MichiJadiBot(options) {
     msgRetryCounterCache,
     browser: ['Ubuntu', 'Chrome', '20.0.04'],
     ...(version ? { version } : {}),
-    generateHighQualityLinkPreview: true,
-    markOnlineOnConnect: true,
+    generateHighQualityLinkPreview: false,
+    markOnlineOnConnect: false,
     syncFullHistory: false,
+    shouldSyncHistoryMessage: () => false,
+    shouldIgnoreJid: jid => jid === 'status@broadcast' || jid?.endsWith('@newsletter'),
     defaultQueryTimeoutMs: 60000,
-    cachedGroupMetadata: async jid => sock?.chats?.[jid]?.metadata,
+    cachedGroupMetadata: async jid => peekGroup(sock, jid)?.data,
     getMessage: async key => sock?.chats?.[key.remoteJid]?.messages?.[key.id]?.message,
     keepAliveIntervalMs: 30000
   }

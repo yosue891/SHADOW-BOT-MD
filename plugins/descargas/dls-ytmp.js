@@ -97,14 +97,14 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
           : { imageMessage: null }
 
         cards.push({
-          body: proto.Message.InteractiveMessage.Body.fromObject({ 
-            text: `✨ *Título:* ${video.title}\n🔔 *Canal:* ${video.author.name}\n🎬 *Duración:* ${video.timestamp}\n👁️ *Vistas:* ${video.views.toLocaleString()}` 
+          body: proto.Message.InteractiveMessage.Body.fromObject({
+            text: `✨ *Título:* ${video.title}\n🔔 *Canal:* ${video.author.name}\n🎬 *Duración:* ${video.timestamp}\n👁️ *Vistas:* ${video.views.toLocaleString()}`
           }),
           footer: proto.Message.InteractiveMessage.Footer.fromObject({ text: "Shadow Garden — YouTube" }),
-          header: proto.Message.InteractiveMessage.Header.fromObject({ 
-            title: "Resultados de Búsqueda", 
-            hasMediaAttachment: Boolean(imageMessage), 
-            imageMessage 
+          header: proto.Message.InteractiveMessage.Header.fromObject({
+            title: "Resultados de Búsqueda",
+            hasMediaAttachment: Boolean(imageMessage),
+            imageMessage
           }),
           nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
             buttons: [
@@ -161,7 +161,7 @@ const downloadMedia = async (conn, m, url, title, thumbnail, type) => {
     const isAudio = type === "mp3" || type === "audio"
     const cleanTitle = cleanName(title) + (isAudio ? ".mp3" : ".mp4")
     const msg = `🎶 *Shadow — Descarga en curso*\n\n✨ *Título:* ${title}\n🌌 Preparando tu ${isAudio ? "audio (MP3)..." : "video (MP4)..."}`
-    
+
     let sent = await conn.sendMessage(m.chat, { text: msg }, { quoted: m })
 
     let result = null

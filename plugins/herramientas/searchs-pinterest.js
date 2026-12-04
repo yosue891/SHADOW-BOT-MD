@@ -9,7 +9,7 @@ const NYX_PIN_URL = 'https://nyxdlapi.vercel.app/api/search/pinterest'
 const NYX_API_KEY = 'nyx_41yhfMefym8Jf09qN400MX9Xopw_ERDN'
 
 async function searchPinterest(query) {
-  // 1. Prioridad principal: Dix System Pinterest API (rápido, oficial, alta resolución)
+
   try {
     const url = `${DIX_PIN_URL}?${new URLSearchParams({ q: query })}`
     const res = await fetch(url, {
@@ -35,7 +35,6 @@ async function searchPinterest(query) {
     console.warn('[PINTEREST Dix warning]:', errDix?.message || errDix)
   }
 
-  // 2. Respaldo secundario: APIOWO Pinterest
   try {
     const res = await fetch(`${APIOWO_BASE}/api/pinterest?${new URLSearchParams({ q: query })}`, {
       headers: {
@@ -61,7 +60,6 @@ async function searchPinterest(query) {
     console.warn('[PINTEREST APIOWO warning]:', errApiowo?.message || errApiowo)
   }
 
-  // 3. Respaldo terciario: Nyx API
   try {
     const res = await fetch(`${NYX_PIN_URL}?${new URLSearchParams({ q: query, query, limit: '8', apikey: NYX_API_KEY })}`, {
       headers: { 'User-Agent': 'Mozilla/5.0' }
@@ -118,7 +116,6 @@ let handler = async (m, { conn, text }) => {
     const count = Math.min(results.length, 6)
     const selected = results.slice(0, count)
 
-    // Formatear items para el álbum
     const medias = selected.map((item, i) => {
       const head = i === 0 ? `📎 *Resultados de Pinterest:* ${text}\n\n` : ''
       const foot = i === selected.length - 1 ? `\n☽ Procesado por Shadow Bot` : ''
@@ -129,7 +126,6 @@ let handler = async (m, { conn, text }) => {
       }
     })
 
-    // Caso 1 sola imagen
     if (medias.length === 1) {
       await conn.sendMessage(m.chat, {
         image: medias[0].data,
@@ -139,10 +135,8 @@ let handler = async (m, { conn, text }) => {
       return
     }
 
-    // Caso Álbum (múltiples imágenes)
     let albumSent = false
 
-    // Método A: sendAdonix (álbum nativo en lib/simple.js)
     if (typeof conn.sendAdonix === 'function') {
       try {
         await conn.sendAdonix(m.chat, medias, { quoted: m, delay: 400 })
@@ -152,7 +146,6 @@ let handler = async (m, { conn, text }) => {
       }
     }
 
-    // Método B: Generador nativo Baileys de AlbumMessage con messageAssociation
     if (!albumSent) {
       try {
         const opener = generateWAMessageFromContent(
@@ -195,7 +188,6 @@ let handler = async (m, { conn, text }) => {
       }
     }
 
-    // Método C: Respaldo final en caso de clientes que no soporten album
     if (!albumSent) {
       for (let i = 0; i < medias.length; i++) {
         await conn.sendMessage(m.chat, {

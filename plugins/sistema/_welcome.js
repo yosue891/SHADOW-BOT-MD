@@ -41,7 +41,6 @@ function extractUserId(rawUser, groupMetadata) {
   if (!id || typeof id !== 'string') return null
   if (id === '[object Object]') return null
 
-  // Si viene en formato LID, buscar si coincide con algún participante del grupo o en caché
   if (id.endsWith('@lid')) {
     if (groupMetadata?.participants) {
       const match = groupMetadata.participants.find((p) => p.lid === id || p.id === id)
@@ -339,7 +338,6 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
         ? imageSource
         : (imageSource?.url ? { url: imageSource.url } : (fs.existsSync(LOCAL_BG) ? fs.readFileSync(LOCAL_BG) : { url: BACKGROUND }))
 
-      // Nivel 1: Envío mediante mensaje de producto/catálogo (formato idéntico al catálogo de ping)
       try {
         await conn.sendMessage(
           m.chat,
@@ -368,7 +366,6 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
         console.warn('[WELCOME] Falló formato producto catálogo, intentando imagen estándar:', errProd?.message || errProd)
       }
 
-      // Nivel 2: Envío de imagen estándar con contextInfo de canal y quoted de catálogo
       if (!sent) {
         try {
           await conn.sendMessage(
@@ -387,7 +384,6 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
         }
       }
 
-      // Nivel 3: Respaldo final a texto con contextInfo de canal y quoted de catálogo
       if (!sent) {
         await conn.sendMessage(
           m.chat,

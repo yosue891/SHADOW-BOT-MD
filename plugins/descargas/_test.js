@@ -17,7 +17,7 @@ const testYtmp3Full = async (m, { conn, text }) => {
 
     const res = await fetch(endpoint, { method: 'GET', redirect: 'follow' }).then(r => r.text());
     console.log('[INFO] Respuesta API completa recibida');
-    console.log(res); 
+    console.log(res);
 
     if (res.length > 4000) {
       console.log('[INFO] Contenido demasiado largo, enviando como archivo');

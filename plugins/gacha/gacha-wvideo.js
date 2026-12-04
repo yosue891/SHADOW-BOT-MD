@@ -11,7 +11,7 @@ function flattenCharacters(data) {
 }
 
 function getSeriesNameByCharacter(data, charId) {
-    const seriesEntry = Object.entries(data).find(([, seriesData]) => 
+    const seriesEntry = Object.entries(data).find(([, seriesData]) =>
         Array.isArray(seriesData.characters) && seriesData.characters.some(char => char.id === charId)
     );
     return seriesEntry?.[1]?.["name"] || "Desconocido";
@@ -27,14 +27,14 @@ function formatElapsed(milliseconds) {
     const hours = Math.floor((seconds % 86400) / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
     const secs = seconds % 60;
-    
+
     const timeString = [];
     if (weeks > 0) timeString.push(weeks + 'w');
     if (days > 0) timeString.push(days + 'd');
     if (hours > 0) timeString.push(hours + 'h');
     if (minutes > 0) timeString.push(minutes + 'm');
     if (secs > 0) timeString.push(secs + 's');
-    
+
     return timeString.join(" ");
 }
 
@@ -56,8 +56,8 @@ async function buscarImagenDelirius(query) {
 
             const json = await response.json();
             const data = Array.isArray(json) ? json : (json?.["post"] || json?.["data"] || []);
-            
-            const images = data.map(item => 
+
+            const images = data.map(item =>
                 item?.["file_url"] || item?.["large_file_url"] || item?.["image"] || item?.['media_asset']?.["variants"]?.[0]?.["url"]
             ).filter(url => typeof url === "string" && /\.(jpe?g|png)$/.test(url));
 
@@ -105,25 +105,25 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
                 charData.votes = typeof charData.votes === "number" ? charData.votes : 0;
 
                 const seriesName = getSeriesNameByCharacter(allCharactersData, character.id);
-                
+
                 const ownerEntry = Object.entries(dbData.users).find(([, userData]) => Array.isArray(userData.characters) && userData.characters.includes(character.id));
-                
+
                 let ownerName = "desconocido";
                 if (ownerEntry) {
                     ownerName = ownerEntry[0] ? (dbData.users[ownerEntry[0]]?.name?.trim() || (await conn.getName(ownerEntry[0]))?.trim() || ownerEntry[0].split('@')[0]) : "desconocido";
                 }
 
-                const claimDate = charData.user && charData.claimedAt 
-                    ? `\nⴵ Fecha de reclamo » *${new Date(charData.claimedAt).toLocaleDateString("es-VE", { weekday: "long", day: "numeric", month: 'long', year: 'numeric' })}*` 
+                const claimDate = charData.user && charData.claimedAt
+                    ? `\nⴵ Fecha de reclamo » *${new Date(charData.claimedAt).toLocaleDateString("es-VE", { weekday: "long", day: "numeric", month: 'long', year: 'numeric' })}*`
                     : '';
-                
+
                 const lastVote = typeof charData.lastVotedAt === "number" ? `hace *${formatElapsed(Date.now() - charData.lastVotedAt)}*` : "*Nunca*";
-                
+
                 const sortedChars = Object.values(dbData.characters).filter(c => typeof c.value === "number").sort((a, b) => b.value - a.value);
                 const rank = sortedChars.findIndex(c => c.name === character.name) + 1 || '—';
 
                 const infoText = `❀ Nombre » *${charData.name}*\n⚥ Género » *${character.gender || 'Desconocido'}*\n✰ Valor » *${charData.value.toLocaleString()}*\n♡ Estado » ${ownerEntry ? "Reclamado por *" + ownerName + '*' : '*Libre*'} ${claimDate}\n❖ Fuente » *${seriesName}*\n❏ Puesto » *#${rank}*\nⴵ Último voto » ${lastVote}`;
-                
+
                 await m.reply(infoText.trim());
                 break;
             }
@@ -142,7 +142,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
                 const seriesName = getSeriesNameByCharacter(allCharactersData, character.id);
                 const caption = `❀ Nombre » *${character.name}*\n⚥ Género » *${character.gender || "Desconocido"}*\n❖ Fuente » *${seriesName}*`;
-                
+
                 await conn.sendFile(m.chat, randomImage, `${character.name}.jpg`, caption, m);
                 break;
             }
@@ -170,8 +170,8 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
                         const json = await response.json();
                         const data = Array.isArray(json) ? json : (json?.["post"] || json?.['data'] || []);
-                        
-                        videos = data.map(item => 
+
+                        videos = data.map(item =>
                             item?.["file_url"] || item?.['large_file_url'] || item?.["image"] || item?.['media_asset']?.["variants"]?.[0]?.["url"]
                         ).filter(url => typeof url === "string" && /\.(gif|mp4)$/.test(url));
 
@@ -184,7 +184,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
                 const randomVideo = videos[Math.floor(Math.random() * videos.length)];
                 const seriesName = getSeriesNameByCharacter(allCharactersData, character.id);
                 const caption = `❀ Nombre » *${character.name}*\n⚥ Género » *${character.gender || "Desconocido"}*\n❖ Fuente » *${seriesName}*`;
-                
+
                 await conn.sendFile(m.chat, randomVideo, `${character.name}.${randomVideo.endsWith(".mp4") ? "mp4" : 'gif'}`, caption, m);
                 break;
             }

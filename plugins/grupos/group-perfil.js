@@ -33,7 +33,7 @@ var handler = async (m, { conn }) => {
     'El pergamino navideño revela la fuerza de Shadow Garden.'
   ]
   const fraseElegida = frasesShadow[Math.floor(Math.random() * frasesShadow.length)]
-  
+
   let animacion = `
 🎄❄️ 〘 *Shadow Bot — Perfil Navideño* 〙 ❄️🎄
 
@@ -78,7 +78,7 @@ var handler = async (m, { conn }) => {
     m.chat,
     str,
     wm,
-    pp, 
+    pp,
     [
       ['👑 Creadores ❄️', '#owner'],
       ['🎄 Menú de Navidad 🎅', '/menu']

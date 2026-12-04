@@ -481,7 +481,6 @@ function getFileExtension(mimetype) {
   return mimeMap[mimetype] || "bin"
 }
 
-// Tipos de mensaje que contienen media descargable
 const MEDIA_TYPES = new Set([
   "imageMessage",
   "videoMessage",
@@ -490,7 +489,6 @@ const MEDIA_TYPES = new Set([
   "documentMessage",
 ])
 
-// Envoltorios que pueden contener la media adentro
 const MEDIA_WRAPPERS = [
   "viewOnceMessage",
   "viewOnceMessageV2",
@@ -500,8 +498,6 @@ const MEDIA_WRAPPERS = [
   "editedMessage",
 ]
 
-// Desenvuelve envoltorios (viewOnce / ephemeral / documentWithCaption / edited)
-// y devuelve { type, content } del primer media encontrado, o null si no hay.
 function extractMediaInfo(message) {
   if (!message || typeof message !== "object") return null
   let msg = message
@@ -524,22 +520,21 @@ let handler = async (m, { conn, usedPrefix, command }) => {
   const q = m.quoted
 
   if (q) {
-    /* Este bot (lib/simple.js) expone en quoted: mtype, mediaType, mediaMessage,
-     * vM y download(). Otros serializadores usan quoted.message — se soportan ambos. */
+
     let type = null
     let content = null
 
     if (q.mediaType && q.mediaMessage) {
-      // Serializador simple.js (el de este bot): ya desenvuelve viewOnce/ephemeral
+
       type = q.mediaType
       content = q.mediaMessage[type]
     } else if (q.message) {
-      // Estilo ourin: quoted.message contiene el mensaje citado crudo
+
       const info = extractMediaInfo(q.message)
       type = info?.type || getContentType(q.message) || null
       content = info?.content || (type ? q.message[type] : null)
     } else {
-      // Último recurso: el propio objeto quoted (que ES el contenido) o su mtype
+
       type = q.mtype || null
       content = q.mimetype ? q : null
     }
@@ -551,17 +546,15 @@ let handler = async (m, { conn, usedPrefix, command }) => {
     }
 
     try {
-      // 1) download() del serializador (conn.downloadM)
+
       try { media = await q.download() } catch { media = null }
 
-      // 2) downloadMediaMessage con el WebMessageInfo del citado (vM)
       if (!media || !media.length) {
         try {
           media = q.vM ? await downloadMediaMessage(q.vM, "buffer", {}) : null
         } catch { media = null }
       }
 
-      // 3) downloadMediaMessage con el mensaje crudo (estilo ourin)
       if (!media || !media.length) {
         const raw = q.message || (q.vM ? q.vM.message : null)
         if (raw) {
@@ -597,7 +590,7 @@ let handler = async (m, { conn, usedPrefix, command }) => {
     let content = null
 
     if (m.mediaType && m.mediaMessage) {
-      // mediaType/mediaMessage desenvuelven viewOnce/ephemeral automáticamente
+
       type = m.mediaType
       content = m.mediaMessage[type]
     } else {

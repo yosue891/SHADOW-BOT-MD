@@ -1,6 +1,6 @@
 const handler = async (m, { conn }) => {
   let txt = '';
-  try {    
+  try {
     const groups = Object.entries(conn.chats).filter(([jid, chat]) => jid.endsWith('@g.us') && chat.isChats);
     const totalGroups = groups.length;
     for (let i = 0; i < groups.length; i++) {
@@ -32,7 +32,7 @@ const handler = async (m, { conn }) => {
       const isBotAdmin = bot?.admin || false;
       const isParticipant = participants.some((u) => conn.decodeJid(u.id) === conn.user.jid);
       const participantStatus = isParticipant ? '👤 Participante' : '❌ Ex participante';
-      const totalParticipants = participants.length;    
+      const totalParticipants = participants.length;
       txt += `*◉ Grupo ${i + 1}*
       *➤ Nombre:* ${await conn.getName(jid)}
       *➤ ID:* ${jid}
@@ -42,7 +42,7 @@ const handler = async (m, { conn }) => {
       *➤ Link:* ${isBotAdmin ? '--- (Error) ---' : '--- (No admin) ---'}\n\n`;
     }
     m.reply(`🎄👾 *Shadow Garden Reporte Navideño de Grupos* 🌌\n\n❄️ *—◉ Total de dominios vigilados:* ${totalGroups}\n\n${txt}\n✨ Incluso en navidad, las sombras nunca descansan...`.trim());
-  }    
+  }
 };
 handler.help = ['groups', 'grouplist'];
 handler.tags = ['owner'];

@@ -5,9 +5,9 @@ var handler = async (m, { conn }) => {
   if (global.conn.user.jid !== conn.user.jid) {
     return conn.reply(m.chat, `Usa este comando solo en el número principal del bot.`, m)
   }
-  
+
   await conn.reply(m.chat, `> 🤍 Iniciando eliminación de archivos de sesión excepto creds.json...`, m)
-  m.react('🕓') 
+  m.react('🕓')
 
   const sessionPath = './Sessions/Principal/'
 

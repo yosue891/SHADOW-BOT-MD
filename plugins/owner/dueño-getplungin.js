@@ -1,5 +1,5 @@
-import fs from 'fs/promises'; 
-import path from 'path'; 
+import fs from 'fs/promises';
+import path from 'path';
 
 const RAIZ = path.join(process.cwd(), 'plugins');
 
@@ -24,22 +24,22 @@ const handler = async (m, {conn, isROwner, usedPrefix, command, text}) => {
   const pluginPath = path.join(RAIZ, pluginFileName);
 
   let fileContent;
-  
+
   try {
     fileContent = await fs.readFile(pluginPath, 'utf8');
-    
+
     const messageResult = await conn.sendMessage(m.chat, {text: fileContent}, {quoted: m});
-    
+
     await conn.sendMessage(
-      m.chat, 
+      m.chat,
       {
         document: Buffer.from(fileContent, 'utf8'),
-        mimetype: 'application/javascript', 
+        mimetype: 'application/javascript',
         fileName: path.basename(pluginFileName)
-      }, 
+      },
       {quoted: messageResult}
     );
-    
+
   } catch (error) {
     console.error('Error al leer el plugin:', error);
     m.reply(`*❌ 𝙴𝚁𝚁𝙾𝚁 𝙰𝙻 𝙻𝙴𝙴𝚁 𝙴𝙻 𝙰𝚁𝙲𝙷𝙸𝚅𝙾*\n\n*Detalles del error (consola):*\n${error.message}`);

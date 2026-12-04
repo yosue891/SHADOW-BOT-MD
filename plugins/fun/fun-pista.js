@@ -31,11 +31,9 @@ const handler = async (m, { conn }) => {
   await conn.reply(m.chat, hintMessage, m)
 }
 
-
 handler.help = ['pista', 'hint']
 handler.tags = ['game']
 handler.command = ['pista', 'hint']
-
 
 export default handler
 

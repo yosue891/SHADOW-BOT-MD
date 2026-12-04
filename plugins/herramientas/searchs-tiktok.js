@@ -28,7 +28,6 @@ const handler = async (m, { conn, text, usedPrefix }) => {
   try {
     if (m.react) await m.react('🕒')
 
-    // 1. Caso Enlace directo de TikTok
     if (isUrl) {
       let videoUrl = null
       let title = 'Contenido TikTok'
@@ -38,7 +37,6 @@ const handler = async (m, { conn, text, usedPrefix }) => {
       let images = []
       let music = null
 
-      // Intentar primero con API OrbitX Space /tiktok
       try {
         const orbitxRes = await axios.post(
           ORBITX_TIKTOK_URL,
@@ -64,7 +62,6 @@ const handler = async (m, { conn, text, usedPrefix }) => {
         console.warn('[ORBITX TIKTOK LINK warning]:', errOrbitxLink?.response?.data || errOrbitxLink?.message)
       }
 
-      // Respaldo secundario APIOWO /api/tiktok
       if (!videoUrl && (!images || !images.length)) {
         try {
           const apiowoRes = await axios.get(`${APIOWO_BASE}/api/tiktok`, {
@@ -87,7 +84,6 @@ const handler = async (m, { conn, text, usedPrefix }) => {
         }
       }
 
-      // Respaldo terciario TikWM
       if (!videoUrl && (!images || !images.length)) {
         try {
           const res = await axios.get(
@@ -161,12 +157,10 @@ const handler = async (m, { conn, text, usedPrefix }) => {
       return conn.reply(m.chat, 'ꕥ No se encontró video descargable en ese enlace.', m)
     }
 
-    // 2. Búsqueda por término (TikTok Search) - 5 Videos
     await conn.reply(m.chat, `✧ *BUSCANDO 5 VIDEOS DE TIKTOK PARA:* *${text.toUpperCase()}* 🎬`, m)
 
     let list = []
 
-    // A. Proveedor Principal: Alyacore API (https://api.alyacore.xyz/search/tiktok?query=...&key=Miku_michi)
     try {
       const alyaRes = await axios.get(ALYACORE_SEARCH_URL, {
         params: {
@@ -194,7 +188,6 @@ const handler = async (m, { conn, text, usedPrefix }) => {
       console.warn('[ALYACORE TIKTOK SEARCH warning]:', errAlya?.response?.data || errAlya?.message)
     }
 
-    // Filtrar y normalizar resultados de TikTok
     let results = (Array.isArray(list) ? list : [])
       .map(v => {
         const playUrl =
@@ -223,7 +216,6 @@ const handler = async (m, { conn, text, usedPrefix }) => {
       })
       .filter(v => v.play)
 
-    // B. Respaldo de contingencia: Si no devolvió al menos 5 videos, completar con búsqueda
     if (results.length < 5) {
       try {
         const [r1, r2] = await Promise.all([
@@ -242,7 +234,6 @@ const handler = async (m, { conn, text, usedPrefix }) => {
           if (candidates.length >= 8) break
         }
 
-        // Descargar concurrentemente hasta garantizar 5 videos
         const dlPromises = candidates.slice(0, 7).map(async (candidate) => {
           try {
             const dl = await downloadYouTube(candidate.url, 'video')
@@ -281,18 +272,15 @@ const handler = async (m, { conn, text, usedPrefix }) => {
       )
     }
 
-    // Tomar hasta 5 videos
     const countToSend = Math.min(results.length, 5)
     const topResults = results.slice(0, countToSend)
 
-    // Preparar formato de envío
     const medias = topResults.map(v => ({
       type: 'video',
       data: { url: v.play },
       caption: `🎬 *TikTok:* ${v.title}\n👤 *Autor:* ${v.author}\n⏱️ *Duración:* ${v.duration}s\n\n🖤 *Shadow Garden • TikTok Search*`
     }))
 
-    // Intentar primero con sendAdonix (álbum nativo de Baileys en simple.js)
     let sentAsAlbum = false
     if (typeof conn.sendAdonix === 'function' && medias.length >= 2) {
       try {
@@ -303,7 +291,6 @@ const handler = async (m, { conn, text, usedPrefix }) => {
       }
     }
 
-    // Si sendAdonix no está disponible o falló, enviar cada video individualmente
     if (!sentAsAlbum) {
       for (let i = 0; i < topResults.length; i++) {
         const item = topResults[i]

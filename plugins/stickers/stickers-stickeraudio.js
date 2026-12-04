@@ -466,7 +466,6 @@ async function ejecutarFfmpegConFallbackColorSpace(ffmpegBin, rutaEntrada, rutaS
 				throw errPrim
 			}
 
-			// Intento 1: Reescribir bitstream H.264 para eliminar color_space=reserved sin re-codificar
 			let fixedOk = false
 			try {
 				await execFileAsync(ffmpegBin, [
@@ -483,7 +482,6 @@ async function ejecutarFfmpegConFallbackColorSpace(ffmpegBin, rutaEntrada, rutaS
 				}
 			} catch {}
 
-			// Intento 2: Reescribir bitstream HEVC (H.265)
 			if (!fixedOk) {
 				try {
 					await execFileAsync(ffmpegBin, [
@@ -501,7 +499,6 @@ async function ejecutarFfmpegConFallbackColorSpace(ffmpegBin, rutaEntrada, rutaS
 				} catch {}
 			}
 
-			// Intento 3: Utilizar binario estático de @ffmpeg-installer/ffmpeg (FFmpeg 4.x no tiene el bloqueo estricto de colores de FFmpeg 7)
 			if (!fixedOk) {
 				try {
 					const installer = await import('@ffmpeg-installer/ffmpeg')
@@ -513,7 +510,6 @@ async function ejecutarFfmpegConFallbackColorSpace(ffmpegBin, rutaEntrada, rutaS
 				} catch {}
 			}
 
-			// Intento 4: Normalización forzada con re-encoding ligero
 			if (!fixedOk) {
 				try {
 					await execFileAsync(ffmpegBin, [
@@ -638,8 +634,7 @@ async function convertirAudioParaSticker(bufferAudio, duracionSugerida = 60) {
 		} catch {}
 
 		if (!audioBuf) {
-			// Si falla la extracción directa (video sin pista de audio, GIF o pista no reconocida),
-			// se genera una pista de audio silenciosa con la duración adecuada para que WhatsApp reconozca el AudioSticker
+
 			await execFileAsync(ffmpegBin, [
 				'-y',
 				'-f', 'lavfi',
@@ -767,7 +762,6 @@ async function resolverBufferSticker(item, conn, style = 'normal', duracionSegun
 
 	if (!descargado || !Buffer.isBuffer(descargado)) return null
 
-	// Si es imagen o video, o si se especificó un estilo diferente a normal, convertir
 	if (esImagen || esVideo || style !== 'normal' || !mime.includes('webp')) {
 		try {
 			return await convertirMediaParaSticker(descargado, esVideo, style, duracionSegundos)
@@ -902,7 +896,6 @@ async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudi
 		throw new Error('Falló el envío del sticker con audio a través del relay de WhatsApp.')
 	}
 
-	// Enviar audio complementario (PTT) como nota de voz para clientes sin soporte nativo de AudioSticker
 	try {
 		await conn.sendMessage(
 			idChat,
@@ -976,9 +969,6 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
 
 	let sesion = SESIONES.get(claveSesion)
 
-	// Caso especial: Video (Método rápido de 1 solo paso sin sesión previa)
-	// Funciona para videos largos o de poca duración (2s, 4s, etc., hasta 60s), con audio o sin audio (fallback silencioso)
-	// y aplica los tamaños y ángulos exactos del comando .s (normal, circle, crop, etc.)
 	if (!sesion && esVideo) {
 		const duracionEstimada = Number(infoObjetivo?.seconds) || 0
 		if (duracionEstimada > 60) {

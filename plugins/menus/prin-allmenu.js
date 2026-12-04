@@ -142,7 +142,6 @@ ${readMore}
       }
     }
 
-    // Conserva el contexto de WhatsApp Business del menú sin enviar una imagen adicional.
     const businessThumbnail = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
     const fkontak = {
       key: { fromMe: false, participant: '0@s.whatsapp.net', remoteJid: 'status@broadcast' },
@@ -231,7 +230,7 @@ ${readMore}
 
   } catch (e) {
     console.error(e)
-    await conn.sendMessage(m.chat, { 
+    await conn.sendMessage(m.chat, {
       text: `✘ Un fallo ha surgido entre las sombras: ${e.message}`,
       mentionedJid: [mentionedJid]
     })

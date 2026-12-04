@@ -2,8 +2,7 @@ import { prepareWAMessageMedia, generateWAMessageFromContent, proto } from '@whi
 import { resolverObjetivo, nombreSeguro, resolveToRealJid, jidParaTag, normalizeJid } from '../../lib/anime-mention.js'
 import { enviarReaccionAnime } from '../../lib/anime-media.js'
 
-// Videos del matrimonio (tipo GIF)
-const PROPOSE_VIDEO = 'https://u.pone.rs/cbytrubz.mp4' // video de la propuesta con botones
+const PROPOSE_VIDEO = 'https://u.pone.rs/cbytrubz.mp4'
 const ACCEPT_VIDEOS = [
   'https://u.pone.rs/cbytrubz.mp4',
   'https://u.pone.rs/anlnteir.mp4',
@@ -13,14 +12,9 @@ const ACCEPT_VIDEOS = [
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
 const num = (jid) => String(jid || '').split('@')[0].replace(/[^0-9]/g, '')
-// Token de mención (@userpart): el cliente lo pinta como tag con el nombre
+
 const part = (jid) => String(jid || '').split('@')[0]
 
-// ── Guardas de botones: solo la persona propuesta puede responder ─────
-// Los botones quick_reply envían texto, por lo que CUALQUIERA del grupo
-// podía presionarlos. Se registra cada propuesta (con su target) y se
-// verifica que el que presiona SEA la persona a la que se le propuso,
-// dentro de la ventana de 50 segundos.
 const TTL_PROPOSAL_MS = 50000
 
 const pendientesMarriage = () => {
@@ -33,8 +27,6 @@ const pendientesDivorcio = () => {
   return global.pendingDivorces
 }
 
-// Identidades equivalentes de un JID (normalizado, formato del grupo y
-// dígitos) para comparar a pesar de variantes LID/PN.
 const idsDePersona = (conn, participants, groupMetadata, jid) => {
   const n = normalizeJid(jid, conn)
   return new Set([n, jidParaTag(jid, conn, participants, groupMetadata), num(n)].filter(Boolean))
@@ -46,11 +38,6 @@ const mismaPersona = (a, b, conn, participants, groupMetadata) => {
   return [...A].some((x) => B.has(x))
 }
 
-/**
- * Busca la propuesta activa para `suitorId` en este chat y verifica que
- * quien presionó el botón sea la persona propuesta (target).
- * @returns {{ok:true} | {ok:false, motivo:'inactive'|'locked'}}
- */
 const validarRespuestaPropuesta = (m, conn, participants, groupMetadata, userId, suitorId) => {
   const mapa = pendientesMarriage()
   const presser = new Set()
@@ -84,10 +71,6 @@ const validarRespuestaPropuesta = (m, conn, participants, groupMetadata, userId,
 
 export const __testMarry = { validarRespuestaPropuesta, idsDePersona, mismaPersona, pendientesMarriage, TTL_PROPOSAL_MS }
 
-/**
- * Envía un mensaje interactivo con video tipo GIF en el header + botones
- * quick_reply + menciones (via contextInfo del InteractiveMessage).
- */
 async function sendVideoButtons(conn, m, { video, text, footer, buttons, mentions = [] }) {
   let headerMedia = {}
   try {
@@ -132,7 +115,6 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
   const rcanal = typeof global.rcanal !== 'undefined' ? global.rcanal : {}
   const ctx = { conn, participants, groupMetadata, text, args }
 
-  // Resuelve LIDs → JID real y devuelve variantes para buscar en la DB
   const resolveJid = (jid) => resolveToRealJid(jid, conn, participants, groupMetadata) || jid
   const jidVars = (...jids) => [...new Set(jids.filter(Boolean))]
   const marryOf = (uid, ...variants) => {
@@ -177,14 +159,13 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
       { mentions: [partnerTag] }
     )
 
-    // Solo quien pidió el divorcio podrá confirmarlo
     pendientesDivorcio().set(`${m.chat}|${userId}`, Date.now())
 
     return
   }
 
   if (command === 'confirmdivorce') {
-    // 🔒 Solo quien pidió el divorcio puede confirmar (y por poco tiempo)
+
     const claveDiv = `${m.chat}|${userId}`
     const tDiv = pendientesDivorcio().get(claveDiv)
     if (!tDiv || Date.now() - tDiv > 120000) {
@@ -197,7 +178,6 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
 
     const partnerId = resolveJid(partnerRaw)
 
-    // Limpiar ambos lados (variantes raw y resuelta por compatibilidad)
     for (const j of jidVars(userId, m.sender)) {
       if (users[j]) users[j].marry = ''
     }
@@ -222,7 +202,7 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
   }
 
   if (command === 'marry' || command === 'casarse') {
-    // Resuelve: mención → citado → número escrito (maneja LIDs correctamente)
+
     const { who, via } = await resolverObjetivo(m, ctx)
 
     if (via === 'self') {
@@ -246,8 +226,7 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
 
     const nameSuitor = await nombreSeguro(conn, userId)
     const nameTarget = await nombreSeguro(conn, partnerId)
-    // JIDs en el formato que el grupo usa (LID en grupos LID): así el
-    // cliente pinta el tag con el nombre en vez de mostrar el LID crudo
+
     const userTag = jidParaTag(userId, conn, participants, groupMetadata)
     const partnerTag = jidParaTag(partnerId, conn, participants, groupMetadata)
 
@@ -278,8 +257,6 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
       )
     }
 
-    // Propuesta con video tipo GIF + botones + tags con nombre
-    // (mentionedJid con el JID del grupo → el cliente renderiza @nombre)
     await sendVideoButtons(conn, m, {
       video: PROPOSE_VIDEO,
       text: `💒 *${nameSuitor}* @${part(userTag)} le propone matrimonio eterno a *${nameTarget}* @${part(partnerTag)}.\n\n¿Aceptas sellar este pacto, ${nameTarget}? 💍`,
@@ -291,7 +268,6 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
       mentions: [userTag, partnerTag]
     })
 
-    // Registrar la propuesta: solo la persona propuesta podrá responder
     pendientesMarriage().set(`${m.chat}|${userId}|${partnerId}`, {
       chat: m.chat,
       suitor: userId,
@@ -331,7 +307,6 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
 
     const suitorId = resolveJid(suitorRaw)
 
-    // 🔒 Solo la persona a la que se le propuso puede aceptar
     const validacion = validarRespuestaPropuesta(m, conn, participants, groupMetadata, userId, suitorId)
     if (!validacion.ok) {
       return m.reply(
@@ -355,7 +330,6 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
     const suitorTag = jidParaTag(suitorId, conn, participants, groupMetadata)
     const userTag = jidParaTag(userId, conn, participants, groupMetadata)
 
-    // Video tipo GIF aleatorio al aceptar
     return conn.sendMessage(
       m.chat,
       {
@@ -379,7 +353,6 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
 
     const suitorId = resolveJid(suitorRaw)
 
-    // 🔒 Solo la persona a la que se le propuso puede rechazar
     const validacion = validarRespuestaPropuesta(m, conn, participants, groupMetadata, userId, suitorId)
     if (!validacion.ok) {
       return m.reply(
@@ -395,7 +368,6 @@ const handler = async (m, { conn, command, usedPrefix, text, args, participants,
     const userTag = jidParaTag(userId, conn, participants, groupMetadata)
     const caption = `💔 *${nameTarget}* @${part(userTag)} ha rechazado a *${nameSuitor}* @${part(suitorTag)} en el altar.`
 
-    // Usa los GIFs del sistema sad (mismo que el comando #sad)
     try {
       await enviarReaccionAnime(conn, m, { reaccion: 'sad', caption, mentions: [suitorTag, userTag] })
     } catch (e) {

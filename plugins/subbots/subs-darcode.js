@@ -1,22 +1,11 @@
-import { useMultiFileAuthState, makeCacheableSignalKeyStore, fetchLatestBaileysVersion } from "@whiskeysockets/baileys"
+import { makeCacheableSignalKeyStore, fetchLatestBaileysVersion } from "@whiskeysockets/baileys"
 import fs from "fs"
 import path from "path"
 import pino from 'pino'
-import { open } from 'lmdb'
 import { makeWASocket } from '../../lib/simple.js'
-import { fileURLToPath } from 'url'
+import { createKV, useSQLiteAuthState, clearSQLiteSession } from '../../lib/sqlite-db.js'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-
-const lmdbPath = path.resolve(process.cwd(), 'database/lmdb_store')
-if (!fs.existsSync(path.dirname(lmdbPath))) {
-  fs.mkdirSync(path.dirname(lmdbPath), { recursive: true })
-}
-const dbLmdb = open({
-  path: lmdbPath,
-  compression: true
-})
+const dbSubbots = createKV('subbots')
 
 const ShadowJBOptions = {}
 const newsletterJid = '120363403739366547@newsletter'
@@ -41,24 +30,25 @@ let handler = async (m, { conn, args, usedPrefix, command, isOwner }) => {
     ShadowJBOptions.args = args
     ShadowJBOptions.usedPrefix = usedPrefix
     ShadowJBOptions.command = command
-    ShadowJBOptions.userToSendCode = who 
+    ShadowJBOptions.userToSendCode = who
 
     await ShadowJadiBot(ShadowJBOptions)
-} 
+}
 
 handler.help = ['darcode <@user|number>']
 handler.tags = ['owner']
 handler.command = ['darcode']
-export default handler 
+export default handler
 
 export async function ShadowJadiBot(options) {
     let { pathShadowJadiBot, m, conn, args, usedPrefix, command, userToSendCode } = options
-    let userJid = userToSendCode 
+    let userJid = userToSendCode
 
     if (!fs.existsSync(pathShadowJadiBot)){
         fs.mkdirSync(pathShadowJadiBot, { recursive: true })
     }
 
+    clearSQLiteSession(pathShadowJadiBot)
     const pathCreds = path.join(pathShadowJadiBot, "creds.json")
     if (fs.existsSync(pathCreds)) {
         fs.unlinkSync(pathCreds)
@@ -75,13 +65,13 @@ export async function ShadowJadiBot(options) {
     }
 
     let { version } = await fetchLatestBaileysVersion()
-    const { state, saveCreds } = await useMultiFileAuthState(pathShadowJadiBot)
+    const { state, saveCreds } = await useSQLiteAuthState(pathShadowJadiBot)
 
     const connectionOptions = {
         logger: pino({ level: "fatal" }),
         printQRInTerminal: false,
         auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, pino({level: 'silent'})) },
-        browser: ['Ubuntu', 'Chrome', '110.0.5585.95'], 
+        browser: ['Ubuntu', 'Chrome', '110.0.5585.95'],
         version: version,
         generateHighQualityLinkPreview: true
     }
@@ -91,7 +81,7 @@ export async function ShadowJadiBot(options) {
     async function connectionUpdate(update) {
         const { connection, lastDisconnect, qr } = update
 
-        if (qr) { 
+        if (qr) {
             try {
                 let phoneNumber = userJid.split('@')[0]
                 let rawCode = await sock.requestPairingCode(phoneNumber)
@@ -99,12 +89,12 @@ export async function ShadowJadiBot(options) {
 
                 const pairingCodeMessage = `*🔑 Código de Vinculación de Sub-Bot*\n\n> *Hola, ${phoneNumber}.* El dueño del bot te ha generado un código para vincular tu Sub-Bot.\n\n*Código:* \`\`\`${formattedCode}\`\`\``
 
-                await conn.sendMessage(userJid, { 
+                await conn.sendMessage(userJid, {
                     text: pairingCodeMessage.trim(),
                     contextInfo: { ...rcanal }
                 }, { ephemeralExpiration: 60 * 60 * 24 * 7 })
 
-                await conn.reply(m.chat, `✅ *Código enviado exitosamente* al usuario: @${phoneNumber}.\n\n> *El código se envió al privado del usuario*`, m, { 
+                await conn.reply(m.chat, `✅ *Código enviado exitosamente* al usuario: @${phoneNumber}.\n\n> *El código se envió al privado del usuario*`, m, {
                     mentions: [userJid],
                     contextInfo: { ...rcanal }
                 })
@@ -115,13 +105,16 @@ export async function ShadowJadiBot(options) {
         }
 
         if (connection === 'open') {
-            await dbLmdb.put(`subbot_registered_${userJid}`, { jid: userJid, time: Date.now() })
+            dbSubbots.put(`subbot_registered_${userJid}`, { jid: userJid, time: Date.now() })
         }
 
         if (connection === 'close') {
             const reason = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode
-            if (fs.existsSync(pathShadowJadiBot) && (reason === 401 || reason === 405)) {
-                fs.rmSync(pathShadowJadiBot, { recursive: true, force: true })
+            if (reason === 401 || reason === 405) {
+                clearSQLiteSession(pathShadowJadiBot)
+                if (fs.existsSync(pathShadowJadiBot)) {
+                    fs.rmSync(pathShadowJadiBot, { recursive: true, force: true })
+                }
             }
         }
     }

@@ -19,7 +19,7 @@ let handler = async (m, { conn, participants, groupMetadata, text, args, usedPre
     } else {
         str = `\`${name2}\` *acaba de bostezar... qué sueño tiene.*`.trim();
     }
-    
+
     if (m.isGroup) {
         try {
             await enviarReaccionAnime(conn, m, { reaccion: 'yawn', caption: str, mentions: [who] });

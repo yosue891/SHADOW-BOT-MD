@@ -1,11 +1,3 @@
-// plugins/herramientas/herras-reactwa.js
-
-// Reacción en Canales de WhatsApp
-
-// Plugin ESM
-
-// nota: obtén tu API key en esta web: https://reaction-whatsapp.edgeone.dev/
-
 import axios from 'axios'
 
 let handler = async (m, {

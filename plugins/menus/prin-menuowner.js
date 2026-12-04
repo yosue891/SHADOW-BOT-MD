@@ -64,9 +64,9 @@ let handler = async (m, { conn, usedPrefix }) => {
     let imagenUrl = 'https://u.pone.rs/skzjzpnl.jpg'
 
     let vcard = `BEGIN:VCARD\nVERSION:3.0\nN:;Itachi;;;\nFN:Itachi\nitem1.TEL;waid=13135550002:+1 (313) 555-0002\nitem1.X-ABLabel:Celular\nEND:VCARD`
-    let qkontak = { 
-      key: { fromMe: false, participant: "0@s.whatsapp.net", remoteJid: "status@broadcast" }, 
-      message: { contactMessage: { displayName: "SHADOW-BOT-MD", vcard: vcard } } 
+    let qkontak = {
+      key: { fromMe: false, participant: "0@s.whatsapp.net", remoteJid: "status@broadcast" },
+      message: { contactMessage: { displayName: "SHADOW-BOT-MD", vcard: vcard } }
     }
 
     await m.react('🎄')

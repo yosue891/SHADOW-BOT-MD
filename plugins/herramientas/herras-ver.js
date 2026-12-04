@@ -14,7 +14,6 @@ function getMediaType(media) {
 export function findInnerMedia(target, depth = 0) {
   if (!target || typeof target !== 'object' || depth > 8) return null
 
-  // Si el objeto ya tiene directPath o url junto con mimetype o mediaKey
   if ((target.url || target.directPath) && (target.mimetype || target.mediaKey)) {
     return {
       media: target,
@@ -32,7 +31,6 @@ export function findInnerMedia(target, depth = 0) {
     }
   }
 
-  // Buscar en propiedades comunes de Baileys / WhatsApp
   const subKeys = [
     'viewOnceMessage',
     'viewOnceMessageV2',
@@ -52,7 +50,6 @@ export function findInnerMedia(target, depth = 0) {
     }
   }
 
-  // Búsqueda recursiva general
   for (const k of Object.keys(target)) {
     if (target[k] && typeof target[k] === 'object' && !subKeys.includes(k) && !keys.includes(k)) {
       const found = findInnerMedia(target[k], depth + 1)
@@ -63,11 +60,6 @@ export function findInnerMedia(target, depth = 0) {
   return null
 }
 
-/**
- * Descarga y desencripta el archivo multimedia haciéndose pasar por
- * la aplicación oficial de WhatsApp para Android (evitando el bloqueo
- * impuesto por Meta a WhatsApp Web/Desktop para mensajes ViewOnce).
- */
 export async function downloadAndroidEncryptedMedia(media, type) {
   if (!media || !media.mediaKey) return null
 
@@ -87,7 +79,6 @@ export async function downloadAndroidEncryptedMedia(media, type) {
 
   const keys = await getMediaKeys(mediaKey, type)
 
-  // Cabeceras idénticas a las emitidas por la app oficial de WhatsApp en Android
   const headers = {
     'User-Agent': ANDROID_USER_AGENT,
     'Accept': '*/*',
@@ -108,7 +99,6 @@ export async function downloadAndroidEncryptedMedia(media, type) {
   const encryptedBuf = Buffer.from(await res.arrayBuffer())
   if (!encryptedBuf || encryptedBuf.length === 0) return null
 
-  // Desencriptación AES-256-CBC
   const AES_CHUNK_SIZE = 16
   const toSmallestChunkSize = (n) => Math.floor(n / AES_CHUNK_SIZE) * AES_CHUNK_SIZE
   const decryptLength = toSmallestChunkSize(encryptedBuf.length)
@@ -125,7 +115,6 @@ export async function downloadMediaPayload(mediaPayload, quoted, conn) {
   const { media, type } = mediaPayload
   const cleanMedia = { ...media }
 
-  // Normalizar mediaKey si viene serializado como Buffer JSON o array
   if (cleanMedia.mediaKey) {
     if (cleanMedia.mediaKey?.data && Array.isArray(cleanMedia.mediaKey.data)) {
       cleanMedia.mediaKey = Buffer.from(cleanMedia.mediaKey.data)
@@ -134,7 +123,6 @@ export async function downloadMediaPayload(mediaPayload, quoted, conn) {
     }
   }
 
-  // 1. Método principal: emulación de cliente WhatsApp Android (sin cabecera Origin Web)
   try {
     const androidBuf = await downloadAndroidEncryptedMedia(cleanMedia, type)
     if (Buffer.isBuffer(androidBuf) && androidBuf.length > 0) {
@@ -144,7 +132,6 @@ export async function downloadMediaPayload(mediaPayload, quoted, conn) {
     console.warn('[VER ANDROID] Falló descarga directa Android, probando alternativas:', errAndroid?.message)
   }
 
-  // 2. Método Baileys downloadContentFromMessage con cabeceras Android
   if (cleanMedia.url || cleanMedia.directPath) {
     try {
       const stream = await downloadContentFromMessage(cleanMedia, type, {
@@ -170,7 +157,6 @@ export async function downloadMediaPayload(mediaPayload, quoted, conn) {
     }
   }
 
-  // 3. Intentar con quoted.download() si está disponible
   if (typeof quoted?.download === 'function') {
     try {
       const buf = await quoted.download()
@@ -178,7 +164,6 @@ export async function downloadMediaPayload(mediaPayload, quoted, conn) {
     } catch {}
   }
 
-  // 4. Intentar con downloadMediaMessage de Baileys
   if (quoted) {
     try {
       const wrapMsg = {
@@ -197,7 +182,6 @@ export async function downloadMediaPayload(mediaPayload, quoted, conn) {
     } catch {}
   }
 
-  // 5. Intentar con conn.downloadM si está implementado en lib/simple.js
   if (typeof conn?.downloadM === 'function') {
     try {
       const buf = await conn.downloadM(cleanMedia, type)
@@ -223,7 +207,6 @@ let handler = async (m, { conn, usedPrefix }) => {
   try {
     await m.react?.('🕒').catch(() => null)
 
-    // Buscar el payload multimedia en quoted, contextInfo o en el propio mensaje
     const mediaPayload =
       findInnerMedia(quoted) ||
       findInnerMedia(contextQuoted) ||

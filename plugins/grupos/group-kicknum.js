@@ -9,7 +9,7 @@ const handler = async (m, { conn, args, participants, command }) => {
   const groupMetadata = await conn.groupMetadata(m.chat)
   const admins = groupMetadata.participants.filter(p => p.admin).map(p => p.id)
 
-  const matching = participants.filter(p => 
+  const matching = participants.filter(p =>
     p.id.startsWith(prefix.replace('+', '')) &&
     p.id !== botNumber &&
     !admins.includes(p.id)

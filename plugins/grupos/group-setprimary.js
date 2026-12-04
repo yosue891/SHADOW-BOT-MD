@@ -108,20 +108,17 @@ const findTargetBot = async (activeBots, { text, args, m, quoted, currentConn, p
   const cleanText = String(text || '').trim().toLowerCase()
   const firstArg = String(args?.[0] || '').trim().toLowerCase()
 
-  // 1. Palabras clave explícitas para seleccionar el Bot Principal
   const mainKeywords = ['main', 'principal', 'bot', 'prime', 'master', 'primario', '1', 'supremo', 'nucleo']
   if (mainKeywords.includes(firstArg) || mainKeywords.includes(cleanText)) {
     return activeBots.find((b) => b.isMain) || activeBots[0] || null
   }
 
-  // 2. Si el usuario ingresó un número telefónico directamente
   const textDigits = cleanText.replace(/\D/g, '')
   if (textDigits.length >= 7) {
     const matchedByDigits = activeBots.find((b) => b.number === textDigits || b.number.endsWith(textDigits) || textDigits.endsWith(b.number))
     if (matchedByDigits) return matchedByDigits
   }
 
-  // 3. Buscar menciones con @ en el texto (ej: .setprimary @573127510345)
   const fullText = String(m?.text || text || '')
   const textMentions = [...fullText.matchAll(/@(\d{7,16})/g)].map((match) => match[1])
   for (const num of textMentions) {
@@ -129,7 +126,6 @@ const findTargetBot = async (activeBots, { text, args, m, quoted, currentConn, p
     if (matched) return matched
   }
 
-  // 4. Si el mensaje es una respuesta / cita a un mensaje (quoted)
   const rawContext = m?.msg?.contextInfo || m?.message?.extendedTextMessage?.contextInfo || m?.message?.[m?.mtype]?.contextInfo
   const stanzaId = String(rawContext?.stanzaId || quoted?.id || '')
   const hasQuoted = Boolean(quoted || rawContext?.quotedMessage || stanzaId)
@@ -224,7 +220,6 @@ const findTargetBot = async (activeBots, { text, args, m, quoted, currentConn, p
     }
   }
 
-  // 5. Menciones estándar en m.mentionedJid
   const rawMentions = [
     ...(Array.isArray(m?.mentionedJid) ? m.mentionedJid : []),
     ...(Array.isArray(rawContext?.mentionedJid) ? rawContext.mentionedJid : [])
@@ -243,7 +238,6 @@ const findTargetBot = async (activeBots, { text, args, m, quoted, currentConn, p
     }
   }
 
-  // 6. Si no hubo mención, citado ni texto, por defecto seleccionar el bot principal o el que atiende el comando
   if (!cleanText && !hasQuoted && rawMentions.length === 0) {
     const mainBot = activeBots.find((b) => b.isMain)
     if (mainBot) return mainBot

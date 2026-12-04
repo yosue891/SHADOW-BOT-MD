@@ -7,7 +7,7 @@ const handler = async (m, { conn, isAdmin, isROwner }) => {
 
   if (!(isAdmin || isROwner || fs.existsSync(botPath))) {
     return m.reply(
-      `𖣣ֶㅤ֯⌗ No tienes permisos para usar este comando.`, 
+      `𖣣ֶㅤ֯⌗ No tienes permisos para usar este comando.`,
       m
     )
   }

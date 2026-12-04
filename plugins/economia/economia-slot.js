@@ -27,7 +27,7 @@ let { key } = await conn.sendMessage(m.chat, { text: initialText }, { quoted: m 
 const animateSlots = async () => {
 for (let i = 0; i < 5; i++) {
 const { x, y, z } = getRandomEmojis()
-const animationText = `「✿」| *SLOTS* 
+const animationText = `「✿」| *SLOTS*
 ────────
 ${x[0]} : ${y[0]} : ${z[0]}
 ${x[1]} : ${y[1]} : ${z[1]}
@@ -50,7 +50,7 @@ resultado = `❀ Perdiste *¥${apuesta.toLocaleString()} ${global.currency}*.`
 users.coin -= apuesta
 }
 users.lastslot = Date.now()
-const finalText = `「✿」| *SLOTS* 
+const finalText = `「✿」| *SLOTS*
 ────────
 ${x[0]} : ${y[0]} : ${z[0]}
 ${x[1]} : ${y[1]} : ${z[1]}

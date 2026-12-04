@@ -2,13 +2,10 @@ let partidas = {}
 
 const ahorcadoStages = [
   `
-  
-  
 
-  
   `,
   `
-  
+
   |
   |
   |

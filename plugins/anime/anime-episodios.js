@@ -1,7 +1,3 @@
-// echo por michigelybam -michis proyecto
-// descargas de mega integradas con scraper propio (megajs) + nexray / CloudRAID fallback
-// Edición navideña Shadow Garden con optimización de memoria y envío en documento estilo ytmp4doc
-
 import axios from "axios";
 import * as cheerio from "cheerio";
 import crypto from "node:crypto";
@@ -90,8 +86,6 @@ function findCard($, el, selector = "img") {
 const TYPE_RE =
   /^(TV Anime|Película|Pelicula|OVA|ONA|Especial|Movie|Special|TV)$/i;
 
-// CATÁLOGO
-
 function parseAnimeCards($) {
   const seen = new Set();
   const results = [];
@@ -158,7 +152,6 @@ export async function searchAnime(query, { maxPages = 8 } = {}) {
   const keyTokens = tokens.filter(t => !stopWords.has(t));
   const searchTokens = keyTokens.length > 0 ? keyTokens : tokens;
 
-  // 1. Probar si el texto ingresado es un slug directo
   const potentialSlug = q.replace(/[^a-z0-9-]/g, "");
   if (potentialSlug && potentialSlug.length > 3 && !potentialSlug.includes(" ")) {
     try {
@@ -178,7 +171,6 @@ export async function searchAnime(query, { maxPages = 8 } = {}) {
     } catch {}
   }
 
-  // 2. Búsqueda en catálogo directo de AnimeAV1
   try {
     const $ = await loadPage(
       `/catalogo?search=${encodeURIComponent(query)}`
@@ -214,7 +206,6 @@ export async function searchAnime(query, { maxPages = 8 } = {}) {
     console.warn('[searchAnime] Error en búsqueda directa:', err?.message);
   }
 
-  // Fallback si la búsqueda directa no trajo nada: paginar el catálogo
   const matches = item =>
     searchTokens.every(t =>
       (item.title && item.title.toLowerCase().includes(t)) ||
@@ -239,8 +230,6 @@ export async function searchAnime(query, { maxPages = 8 } = {}) {
 
   return all.filter(matches);
 }
-
-// ÚLTIMOS EPISODIOS
 
 export async function getLatestEpisodes() {
   const $ = await loadPage("/");
@@ -288,8 +277,6 @@ export async function getLatestEpisodes() {
 
   return episodes;
 }
-
-// INFORMACIÓN COMPLETA Y TEMPORADAS
 
 export async function getAnimeInfo(slugOrUrl) {
   const parsed = slugFromHref(slugOrUrl) || {
@@ -385,8 +372,6 @@ export async function getAnimeInfo(slugOrUrl) {
   };
 }
 
-// FUENTES Y DESCARGAS DE EPISODIOS (Extrae todos los servidores y enlaces directos)
-
 export async function getEpisodeSources(slugOrUrl, episode = null) {
   let episodeUrl;
 
@@ -437,7 +422,6 @@ export async function getEpisodeSources(slugOrUrl, episode = null) {
     sources.push({ url: finalUrl, type, referer });
   }
 
-  // 1. Extraer del JSON incrustado de SvelteKit
   const serverUrlRegex = /\{server:\s*"([^"]+)",url:\s*"([^"]+)"\}/g;
   let sm;
   while ((sm = serverUrlRegex.exec(data)) !== null) {
@@ -450,7 +434,6 @@ export async function getEpisodeSources(slugOrUrl, episode = null) {
     }
   }
 
-  // 2. Extraer del DOM
   $("a[href], iframe[src], video[src], source[src]").each((_, el) => {
     const tag = el.tagName.toLowerCase();
     const url = $(el).attr("href") || $(el).attr("src");
@@ -474,7 +457,6 @@ export async function getEpisodeSources(slugOrUrl, episode = null) {
     }
   });
 
-  // 3. Buscar enlaces MEGA declarados en el HTML crudo
   const rawHtml = data
     .replace(/\\u002F/g, "/")
     .replace(/\\\//g, "/")
@@ -488,7 +470,6 @@ export async function getEpisodeSources(slugOrUrl, episode = null) {
     addDownload(url, "Mega");
   }
 
-  // 4. Extraer enlace MP4 directo de MP4Upload para streaming ultra rápido
   let directMp4 = null;
   const mp4Embed = embeds.find(e => e.server === "MP4Upload" || e.url.includes("mp4upload.com/embed-"));
   if (mp4Embed) {
@@ -514,8 +495,6 @@ export async function getEpisodeSources(slugOrUrl, episode = null) {
   };
 }
 
-// SOLO ENLACES MEGA DE UN EPISODIO
-
 export async function getMegaLinks(slugOrUrl, episode = null) {
   const { downloads } = await getEpisodeSources(slugOrUrl, episode);
 
@@ -523,8 +502,6 @@ export async function getMegaLinks(slugOrUrl, episode = null) {
     d => d.server === "Mega" && MEGA_RE.test(d.url)
   );
 }
-
-// NEXRAY: RESOLVER ENLACE MEGA
 
 export async function resolveMega(megaUrl) {
   if (!MEGA_RE.test(megaUrl)) {
@@ -544,8 +521,6 @@ export async function resolveMega(megaUrl) {
 
   return data.result;
 }
-
-// DESCARGA CON VERIFICACIÓN Y REANUDACIÓN
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -615,7 +590,7 @@ async function downloadFile(
         fs.createWriteStream(output, { flags: "a" })
       );
     } catch {
-      // Conexión cortada
+
     }
 
     downloaded = fs.statSync(output).size;
@@ -845,8 +820,6 @@ async function downloadMirrors(urls, output, minSize, megaUrl) {
   );
 }
 
-// RESOLVER Y DESCARGAR MEGA (Vía Nexray / CloudRAID)
-
 export async function downloadMega(
   megaUrl,
   {
@@ -906,8 +879,6 @@ export async function downloadMega(
   };
 }
 
-// DESCARGA DE MEGA EN MEMORIA BUFFER (Sin tocar disco para evitar ENOSPC)
-
 export async function downloadMegaBuffer(megaUrl) {
   if (!MEGA_RE.test(megaUrl)) {
     throw new Error("Enlace MEGA inválido");
@@ -932,8 +903,6 @@ export async function downloadMegaBuffer(megaUrl) {
     mimetype: "video/mp4",
   };
 }
-
-// DESCARGA DE MEGA A DISCO CON megajs
 
 export async function downloadMegaNative(
   megaUrl,
@@ -975,16 +944,14 @@ export async function downloadMegaNative(
   };
 }
 
-// Descarga híbrida de MEGA (Primero en memoria buffer para evitar ENOSPC, luego disco/Nexray)
 export async function downloadMegaHybrid(megaUrl, opts = {}) {
-  // 1. Intentar descargar en buffer (RAM) directamente para velocidad máxima y 0 uso de disco
+
   try {
     return await downloadMegaBuffer(megaUrl);
   } catch (errBuffer) {
     console.warn("[MEGA Buffer] No se pudo descargar en buffer:", errBuffer?.message);
   }
 
-  // 2. Intentar streaming a disco con megajs
   try {
     return await downloadMegaNative(megaUrl, opts);
   } catch (errNative) {
@@ -992,8 +959,6 @@ export async function downloadMegaHybrid(megaUrl, opts = {}) {
     return await downloadMega(megaUrl, opts);
   }
 }
-
-// DESCARGA POR NOMBRE: "frieren 1"
 
 export function parseDescarga(texto) {
   const m = clean(texto).match(/^(?:descargar\s+)?(.+?)\s+(\d+)$/i);
@@ -1003,7 +968,6 @@ export function parseDescarga(texto) {
   return { query: m[1], episode: Number(m[2]) };
 }
 
-// HELPER: ENVÍO DE DOCUMENTO DE VIDEO IDÉNTICO A YTMP4DOC (dls-playdocs.js)
 export async function sendAnimeDocument(conn, m, { directUrl, buffer, file, animeTitle, epNum, image }) {
   const fileTitle = cleanName(`${animeTitle} - Ep ${epNum}`);
 
@@ -1021,7 +985,6 @@ export async function sendAnimeDocument(conn, m, { directUrl, buffer, file, anim
     } catch {}
   }
 
-  // 1. Envío directo por URL (Estilo ytmp4doc - Baileys streamea directamente a WhatsApp)
   if (directUrl) {
     try {
       await conn.sendMessage(
@@ -1046,7 +1009,6 @@ export async function sendAnimeDocument(conn, m, { directUrl, buffer, file, anim
     }
   }
 
-  // 2. Envío por Buffer o Archivo local
   let contentBuf = buffer;
   if (!contentBuf && file && fs.existsSync(file)) {
     try {
@@ -1093,7 +1055,6 @@ export async function sendAnimeDocument(conn, m, { directUrl, buffer, file, anim
   return false;
 }
 
-// HELPER: EXTRACCIÓN ROBUSTA DE ID EN MENSAJES INTERACTIVOS
 export function extractInteractiveId(m) {
   let id = m.message?.buttonsResponseMessage?.selectedButtonId ||
            m.message?.templateButtonReplyMessage?.selectedId ||
@@ -1142,14 +1103,12 @@ export async function downloadByName(
 ) {
   const { query, episode } = parseDescarga(texto);
 
-  // 1. Buscar el anime
   const results = await searchAnime(query);
 
   if (!results.length) throw new Error(`No encontré "${query}"`);
 
   const anime = results[0];
 
-  // 2. Extraer fuentes y comprobar si hay enlace directo ultra rápido
   const sourcesData = await getEpisodeSources(anime.slug, episode);
 
   let buffer = null;
@@ -1180,8 +1139,6 @@ export async function downloadByName(
     filename: `${anime.slug}-${String(episode).padStart(2, "0")}.mp4`
   };
 }
-
-// DESCARGA DIRECTA MP4/HLS
 
 export async function downloadEpisode(
   episodeUrl,
@@ -1242,8 +1199,6 @@ export async function downloadEpisode(
   }
 }
 
-// HANDLER PRINCIPAL (Menú Interactivo Navideño tipo menú principal)
-
 const handler = async (m, { conn, text, args, usedPrefix }) => {
   if (!text) {
     await conn.sendMessage(m.chat, { react: { text: "⚠️", key: m.key } }).catch(() => null);
@@ -1256,7 +1211,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
     return m.reply(`🎅 *[NAVIDAD]* Por favor, usa solo el nombre del anime para la búsqueda y selecciona el capítulo en el menú desplegable.\n\nEjemplo: *${usedPrefix}anime ${searchQuery}* ❄️`);
   }
 
-  // Prevenir ejecución duplicada del comando anime (Validación por Message ID y Debounce guard)
   const msgId = m.key?.id || m.id;
   global.animeProcessedMessages = global.animeProcessedMessages || new Map();
   const now = Date.now();
@@ -1282,7 +1236,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
   try {
     await conn.sendMessage(m.chat, { react: { text: "❄️", key: m.key } }).catch(() => null);
 
-    // ¿El usuario especificó directamente anime y episodio? (ej: .anime frieren 1)
     let directDescarga = null;
     try {
       directDescarga = parseDescarga(text);
@@ -1299,7 +1252,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
         const dlResult = await downloadByName(text);
         let sent = false;
 
-        // 1. Envío directo estilo ytmp4doc por URL
         if (dlResult.directUrl) {
           sent = await sendAnimeDocument(conn, m, {
             directUrl: dlResult.directUrl,
@@ -1310,7 +1262,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
           });
         }
 
-        // 2. Si no se pudo directo, intentar fuentes MEGA
         if (!sent) {
           const megaLinks = (dlResult.downloads || []).filter(
             d => d.server === "Mega" && MEGA_RE.test(d.url)
@@ -1340,7 +1291,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
           return;
         }
 
-        // Si no se pudo enviar como documento, enviar los enlaces y TERMINAR (NUNCA caer en searchAnime)
         let msg = `╭───┈ 🎄 *SHADOW ANIME • NAVIDEÑO* 🎅\n`;
         msg += `│ ❄️ *Anime:* ${dlResult.anime}\n`;
         msg += `│ 📺 *Capítulo:* ${dlResult.episode}\n`;
@@ -1358,7 +1308,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       }
     }
 
-    // Búsqueda inteligente en catálogo
     const searchResults = await searchAnime(text);
     if (!searchResults || !searchResults.length) {
       await conn.sendMessage(m.chat, { react: { text: "❌", key: m.key } }).catch(() => null);
@@ -1397,7 +1346,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
     global.animeSearches = global.animeSearches || {};
     global.animeSearches[animeSlug] = anime;
 
-    // Secciones para menú interactivo
     const sections = [];
 
     if (animeSeasons.length > 1) {
@@ -1538,7 +1486,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       contextInfo: { mentionedJid: [m.sender], forwardingScore: 777, isForwarded: true }
     };
 
-    // Si relayMessage está disponible, intentar enviar y terminar inmediatamente para evitar duplicados
     if (typeof conn.relayMessage === "function") {
       try {
         await conn.relayMessage(
@@ -1553,7 +1500,6 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       }
     }
 
-    // Fallback estándar único solo si relayMessage falló
     const displayEpisodes = animeEpisodesList.slice(0, 10);
     const episodeButtons = displayEpisodes.map(ep => ({
       buttonId: `ep_${animeSlug}_${ep.num}`,
@@ -1607,7 +1553,6 @@ handler.before = async (m, { conn, usedPrefix }) => {
   const isAnimeAction = id.startsWith("ep_") || id.startsWith("info_") || id.startsWith("list_");
   if (!isAnimeAction) return;
 
-  // Validación y Bloqueo de Duplicados (Message ID + Clave de Acción)
   const msgId = m.key?.id || m.id;
   global.animeProcessedMessages = global.animeProcessedMessages || new Map();
   const now = Date.now();
@@ -1628,7 +1573,7 @@ handler.before = async (m, { conn, usedPrefix }) => {
   if (msgId) global.animeProcessedMessages.set(msgId, now);
 
   try {
-    // 1. Descarga de capítulo en documento: ep_${slug}_${epNum}
+
     if (id.startsWith("ep_")) {
       const lastUnderscore = id.lastIndexOf("_");
       if (lastUnderscore <= 3) return true;
@@ -1665,7 +1610,6 @@ handler.before = async (m, { conn, usedPrefix }) => {
 
       let mediaSent = false;
 
-      // 1. Envío directo como documento (Igual que ytmp4doc - { document: { url: directMp4 } })
       if (directMp4) {
         mediaSent = await sendAnimeDocument(conn, m, {
           directUrl: directMp4,
@@ -1675,7 +1619,6 @@ handler.before = async (m, { conn, usedPrefix }) => {
         });
       }
 
-      // 2. Si no se pudo directo, intentar fuentes MEGA
       if (!mediaSent) {
         const megaLinks = downloads.filter(d => d.server === "Mega" && MEGA_RE.test(d.url));
         if (megaLinks.length > 0) {
@@ -1705,7 +1648,6 @@ handler.before = async (m, { conn, usedPrefix }) => {
         return true;
       }
 
-      // 3. Fallback: Enlaces de descarga si no se pudo enviar como documento
       if (downloads.length > 0 || directMp4) {
         let msg = `╭───┈ 🎄 *SHADOW ANIME • NAVIDEÑO* 🎅\n`;
         msg += `│ ❄️ *Anime:* ${animeTitle}\n`;
@@ -1730,7 +1672,6 @@ handler.before = async (m, { conn, usedPrefix }) => {
       return true;
     }
 
-    // 2. Información detallada: info_${slug}
     if (id.startsWith("info_")) {
       const slug = id.replace("info_", "");
 
@@ -1769,7 +1710,6 @@ handler.before = async (m, { conn, usedPrefix }) => {
       return true;
     }
 
-    // 3. Lista completa de capítulos: list_${slug}
     if (id.startsWith("list_")) {
       const slug = id.replace("list_", "");
 

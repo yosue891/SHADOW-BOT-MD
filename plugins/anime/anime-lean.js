@@ -19,7 +19,7 @@ let handler = async (m, { conn, participants, groupMetadata, text, args, usedPre
     } else {
         str = `\`${name2}\` *se recuesta y se relaja por completo.*`.trim();
     }
-    
+
     if (m.isGroup) {
         try {
             await enviarReaccionAnime(conn, m, { reaccion: 'lappillow', caption: str, mentions: [who] });

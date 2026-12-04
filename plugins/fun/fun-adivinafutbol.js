@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto'
 
-
 const LIMITE_SEGUNDOS = 40
 const AVISO_EN_SEGUNDOS = 10
 const PUNTOS_BASE = 100
@@ -10,7 +9,6 @@ const MAX_PREGUNTAS = 20
 const MAX_PREGUNTAS_DUELO = 7
 const INVITACION_SEGUNDOS = 60
 const LETRAS = ['A', 'B', 'C', 'D']
-
 
 const BANCO = [
   { cat: 'Messi', q: '¿Cuál es el apodo de Lionel Messi?', o: ['La Pulga', 'El Bicho', 'O Fenômeno', 'El Matador'], ok: 0 },
@@ -71,7 +69,6 @@ const BANCO = [
   { cat: 'Presente', q: '¿Qué portero argentino fue clave en la Copa América 2024?', o: ['Emiliano "Dibu" Martínez', 'Franco Armani', 'Gerónimo Rulli', 'Juan Musso'], ok: 0 },
   { cat: 'Presente', q: '¿Qué selección ganó la Copa América 2024?', o: ['Argentina', 'Brasil', 'Colombia', 'Uruguay'], ok: 0 },
 ]
-
 
 const REGISTRO = Symbol.for('shadow.futbol.partidas.v2')
 const partidas = (globalThis[REGISTRO] ||= new Map())
@@ -397,7 +394,6 @@ async function tablaDe(partida, conn, m) {
   return actualizarPanel(m, { conn }, partida, () => partida.textoPanel, () => partida.mencionesPanel || [])
 }
 
-
 async function cerrarPartida(m, ctx, partida, motivo) {
   if (partidas.get(m.chat) !== partida || partida.cerrada) return
   if (partida.fase === 'pendiente') return cancelarInvitacion(m, ctx, partida, 'cancelada')
@@ -497,7 +493,6 @@ async function avisarTiempo(m, ctx, partida, actual) {
     `⏳⚽ ¡Quedan *${AVISO_EN_SEGUNDOS} segundos* para la pregunta ${partida.indice}/${partida.total}!\nEscribe *a, b, c o d* directamente en el grupo, *sin prefijo ni citar*. ${partida.duelo ? '*Un intento por equipo* en esta pregunta.' : '*Intentos ilimitados* hasta que termine la pregunta.'}`, contextInfo)
 }
 
-
 async function responder(m, ctx, partida, entrada) {
   const actual = partida.actual
   if (!actual || !partida.aceptando || partida.cerrada || partidas.get(m.chat) !== partida) return
@@ -564,7 +559,6 @@ async function responder(m, ctx, partida, entrada) {
   ].join('\n'), [jugador])
   if (publicado) programarSiguiente(m, ctx, partida)
 }
-
 
 let handler = async (m, ctx) => {
   const { conn, command, args } = ctx

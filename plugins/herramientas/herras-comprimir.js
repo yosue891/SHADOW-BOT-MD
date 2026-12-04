@@ -9,10 +9,10 @@ const handler = async (m, { conn, text }) => {
   let buffer;
   try {
     if (m.quoted && (m.quoted.msg || {}).mimetype?.startsWith('image/')) {
-      
+
       buffer = await m.quoted.download();
     } else if (text && text.match(/^https?:\/\/.*\.(jpg|jpeg|png|gif)$/i)) {
-      
+
       const res = await fetch(text);
       if (!res.ok) throw new Error(`🌑🎄 Las Sombras festivas no pudieron descargar la imagen...`);
       buffer = await res.buffer();
@@ -22,7 +22,7 @@ const handler = async (m, { conn, text }) => {
 
     m.react('🎄');
 
-    const urlCatbox = await catbox(buffer); 
+    const urlCatbox = await catbox(buffer);
 
     const apiURL = `https://api.siputzx.my.id/api/iloveimg/compress?image=${encodeURIComponent(urlCatbox)}`;
     const response = await fetch(apiURL);

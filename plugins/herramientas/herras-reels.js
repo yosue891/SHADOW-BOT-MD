@@ -7,7 +7,7 @@ const handler = async (m, { conn }) => {
     {
       title: "SHADOW-bot-MD",
       profileIconUrl: "https://cdn.russellxz.click/37046e86.jpg",
-      thumbnailUrl: "https://.catbox.moe/9tkstm.jpg", 
+      thumbnailUrl: "https://.catbox.moe/9tkstm.jpg",
       videoUrl: ""
     }
   ]

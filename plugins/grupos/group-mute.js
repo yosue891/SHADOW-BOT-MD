@@ -14,7 +14,6 @@ async function getThumb(command) {
 export async function resolveTargetUser(m, text, conn) {
   let target = null;
 
-  // 1. Mención directa (soporta Promise, Array, Set o getter de Baileys)
   let mentions = m.mentionedJid;
   if (mentions instanceof Promise) {
     try { mentions = await mentions; } catch {}
@@ -26,7 +25,6 @@ export async function resolveTargetUser(m, text, conn) {
     target = mentions[0];
   }
 
-  // 2. Mensaje citado (soporta Promise de resolveLidToRealJid o string)
   if (!target && m.quoted) {
     try {
       let qSender = m.quoted.sender || m.quoted.participant;
@@ -37,19 +35,16 @@ export async function resolveTargetUser(m, text, conn) {
     } catch {}
   }
 
-  // 3. Si target aún es una Promise pendiente
   if (target instanceof Promise) {
     try {
       target = await target;
     } catch {}
   }
 
-  // 4. Si target es un objeto (Baileys v0.3.x / contact)
   if (target && typeof target === 'object') {
     target = target.jid || target.id || target.phoneNumber || target.lid || '';
   }
 
-  // 5. Si no hay mención ni citado, verificar texto
   if (!target && typeof text === 'string' && text.trim()) {
     const raw = text.trim();
     const mentionMatch = raw.match(/@(\d{5,16})/);
@@ -63,7 +58,6 @@ export async function resolveTargetUser(m, text, conn) {
     }
   }
 
-  // Normalizar a string seguro
   let user = typeof target === 'string' ? target.trim() : (target ? String(target).trim() : '');
   if (user === '[object Object]' || user === '[object Promise]') {
     user = '';
@@ -71,7 +65,6 @@ export async function resolveTargetUser(m, text, conn) {
 
   if (!user) return null;
 
-  // Si es un LID, intentar resolverlo al JID real usando metadatos del grupo
   if (user.endsWith('@lid') && m.chat?.endsWith('@g.us')) {
     try {
       const metadata = (conn?.chats?.[m.chat]?.metadata) || await conn?.groupMetadata(m.chat).catch(() => null);
@@ -88,7 +81,6 @@ export async function resolveTargetUser(m, text, conn) {
     } catch {}
   }
 
-  // Asegurar formato @s.whatsapp.net si solo son números
   if (!user.includes('@')) {
     const cleanDigits = user.replace(/\D/g, '');
     if (cleanDigits.length >= 6) {
@@ -220,7 +212,7 @@ handler.before = async function (m, { conn }) {
     try {
       await conn.sendMessage(m.chat, { delete: m.key });
     } catch (e) {
-      // Ignorar error si el bot no es admin o no puede borrar
+
     }
   }
 };

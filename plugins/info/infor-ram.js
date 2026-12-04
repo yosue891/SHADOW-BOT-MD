@@ -34,16 +34,16 @@ var handler = async (m, { conn }) => {
   let hora = now.toLocaleTimeString('es-PE', opcionesHora)
 
   let texto = `
-❐ *Velocidad de Respuesta:*  
+❐ *Velocidad de Respuesta:*
 → ✩ *_${latency} ms_*
 
-✦ *Actividad:*  
+✦ *Actividad:*
 → ✿ *_${muptime}_*
 
-ꕤ *Uso de RAM:*  
+ꕤ *Uso de RAM:*
 → ⌗ *_${format(totalmem() - freemem())}_* / *_${format(totalmem())}_*
 
-✎ *Uso de CPU:*  
+✎ *Uso de CPU:*
 → 〄 *_${cpuUsage.toFixed(2)} %_*`
 
   if (m.react) m.react('🍁')

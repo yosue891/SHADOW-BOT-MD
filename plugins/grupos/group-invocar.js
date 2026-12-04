@@ -21,7 +21,7 @@ let handler = async (m, { conn, text }) => {
 
     const extraMsg = (text || '').trim()
 
-    let caption = 
+    let caption =
 `┏━━━━━━━━━━━━━━━━━━━┓
 🎄 Convocatoria Navideña 🎅
 ┗━━━━━━━━━━━━━━━━━━━┛

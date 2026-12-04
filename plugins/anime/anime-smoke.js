@@ -18,7 +18,7 @@ let handler = async (m, { conn, participants, groupMetadata, text, args, usedPre
     } else {
         str = `\`${name2}\` *enciende un cigarrillo y empieza a fumar.*`.trim();
     }
-    
+
     if (m.isGroup) {
         let mentions = [who];
         await conn.sendMessage(m.chat, { text: str, mentions }, { quoted: m });

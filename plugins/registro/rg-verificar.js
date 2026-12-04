@@ -69,8 +69,8 @@ let handler = async function (m, { conn, text, usedPrefix, command }) {
   }, { quoted: m })
 
   await conn.sendMessage(m.chat, {
-    document: { url: 'https://files.catbox.moe/zbyywc.jpg' }, 
-    mimetype: 'application/pdf', 
+    document: { url: 'https://files.catbox.moe/zbyywc.jpg' },
+    mimetype: 'application/pdf',
     fileName: '🎄 Pacto Shadow Navidad 🎅',
     caption: '『📜🎄』 Tu registro navideño en Shadow Garden ha sido completado con éxito...'
   }, { quoted: m })

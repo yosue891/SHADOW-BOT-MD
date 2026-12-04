@@ -34,8 +34,8 @@ let handler = async (m, { conn, command, args, text, groupMetadata }) => {
     title = '👤 \`DATOS DEL USUARIO\` 🌵'
     if (groupMetadata && groupMetadata.participants) {
         const participant = groupMetadata.participants.find(p => p.id === m.sender)
-        
-        if (participant && participant.lid) { 
+
+        if (participant && participant.lid) {
             targetLID = participant.lid
         }
     }
@@ -85,16 +85,16 @@ Toca el botón para copiar el LID o visitar el canal.
   const buttons = [
     {
       name: "cta_copy",
-      buttonParamsJson: JSON.stringify({ 
-        display_text: `Copiar LID`, 
+      buttonParamsJson: JSON.stringify({
+        display_text: `Copiar LID`,
         copy_code: targetLID
       })
     },
-    { 
-      name: "cta_url", 
-      buttonParamsJson: JSON.stringify({ 
-        display_text: "canal de shadow 🌌", 
-        url: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O" 
+    {
+      name: "cta_url",
+      buttonParamsJson: JSON.stringify({
+        display_text: "canal de shadow 🌌",
+        url: "https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O"
       })
     }
   ];
@@ -116,14 +116,14 @@ Toca el botón para copiar el LID o visitar el canal.
             interactiveMessage: proto.Message.InteractiveMessage.fromObject({
                 body: proto.Message.InteractiveMessage.Body.create({ text: caption }),
                 footer: proto.Message.InteractiveMessage.Footer.create({ text: `LID Consultado` }),
-                header: proto.Message.InteractiveMessage.Header.fromObject({ 
+                header: proto.Message.InteractiveMessage.Header.fromObject({
                     title: title,
-                    hasMediaAttachment: true, 
+                    hasMediaAttachment: true,
                     imageMessage: imageMessage
                 }),
-                nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({ 
-                    buttons, 
-                    messageParamsJson: '' 
+                nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
+                    buttons,
+                    messageParamsJson: ''
                 })
             })
         }

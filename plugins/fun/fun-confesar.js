@@ -2,30 +2,30 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     conn.menfess = conn.menfess ? conn.menfess : {};
     if (!text) throw m.reply(`🎄 Ejemplo:\n\n${usedPrefix + command} numero mensaje\n\n✨ Uso: ${usedPrefix + command} ${m.sender.split`@`[0]} Hola.`);
 
-    let split = text.trim().split(/ (.+)/); 
-    let jid = split[0]; 
-    let pesan = split[1]; 
+    let split = text.trim().split(/ (.+)/);
+    let jid = split[0];
+    let pesan = split[1];
 
     if (!jid || !pesan) throw m.reply(`🎄 Ejemplo:\n\n${usedPrefix + command} numero mensaje\n\n✨ Uso: ${usedPrefix + command} ${m.sender.split`@`[0]} Hola.`);
 
-    jid = jid.replace(/[^0-9]/g, '') + '@s.whatsapp.net'; 
-    let data = (await conn.onWhatsApp(jid))[0] || {}; 
+    jid = jid.replace(/[^0-9]/g, '') + '@s.whatsapp.net';
+    let data = (await conn.onWhatsApp(jid))[0] || {};
     if (!data.exists) throw m.reply(`❄️ El número no está registrado en WhatsApp.`);
     if (jid == m.sender) throw m.reply(`🎁 No puedes mandarte un mensaje a ti mismo.`);
 
     let mf = Object.values(conn.menfess).find(mf => mf.status === true);
     if (mf) return !0;
 
-    let id = Math.floor(1000 + Math.random() * 9000); 
-    let teks = 
+    let id = Math.floor(1000 + Math.random() * 9000);
+    let teks =
 `🌑🎄 *Confesión en las Sombras Navideñas* 🎄🌑
 
-*Hola* @${data.jid.split("@")[0]}, has recibido un mensaje oculto entre las luces y las sombras...  
-Para responder usa:  
+*Hola* @${data.jid.split("@")[0]}, has recibido un mensaje oculto entre las luces y las sombras...
+Para responder usa:
 ✨ Ejemplo: .respuesta <id> <Mensaje>
 
-🌌 *ID:* ${id}  
-🎁 *Mensaje:*  
+🌌 *ID:* ${id}
+🎁 *Mensaje:*
 
 ${pesan}
 
@@ -45,7 +45,7 @@ ${pesan}
                 dari: m.sender,
                 penerima: data.jid,
                 pesan: pesan,
-                status: false 
+                status: false
             };
             return conn.reply(m.chat, `🎅 Confesión enviada con éxito.\n👻 *Identificador:* ${id}`, m);
         }

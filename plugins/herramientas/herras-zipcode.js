@@ -1,7 +1,5 @@
-
 import AdmZip from 'adm-zip'
 import { fileTypeFromBuffer } from 'file-type'
-
 
 const clean = (s = '') => String(s).replace(/[^\w.\-+]+/g, '_').replace(/^_+|_+$/g, '')
 
@@ -21,10 +19,6 @@ const LANG_EXT = {
   makefile: 'makefile', txt: 'txt', text: 'txt', diff: 'diff', patch: 'patch', graphql: 'graphql',
 }
 
-/**
- * Extrae el código de un texto, entendiendo bloques ```lang ... ```
- * @returns {{code:string, lang:string, ext:string}}
- */
 export function extractCode(raw = '') {
   const text = String(raw).replace(/\r\n/g, '\n')
   const fence = /```([a-zA-Z0-9+#._-]*)\s*\n([\s\S]*?)```/.exec(text)
@@ -47,7 +41,6 @@ export function extFromName(name = '') {
   if (['sh', 'php', 'json', 'txt', 'html', 'css'].includes(e)) return e
   return e.length <= 5 ? e : null
 }
-
 
 const handler = async (m, { conn, text, usedPrefix, command }) => {
   const quoted = m.quoted || null

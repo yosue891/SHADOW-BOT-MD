@@ -171,8 +171,8 @@ let handler = async (m, { conn, command, text, usedPrefix }) => {
       return m.reply('❄️ No se pudo obtener la música.')
     }
 
-    const duracion = data.durationSeconds 
-      ? Math.floor(data.durationSeconds / 60) + ':' + String(data.durationSeconds % 60).padStart(2, '0') 
+    const duracion = data.durationSeconds
+      ? Math.floor(data.durationSeconds / 60) + ':' + String(data.durationSeconds % 60).padStart(2, '0')
       : (data.duration || 'Desconocida')
 
     const info = `🎄 Descargando melodía navideña... *${data.title || 'Sin título'}* 🎅\n\n` +

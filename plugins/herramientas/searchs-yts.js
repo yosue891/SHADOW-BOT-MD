@@ -35,7 +35,7 @@ let handler = async (m, { conn, text, usedPrefix }) => {
     const rows = videos.slice(0, 20).map(v => ({
       title: v.title,
       description: `⏱ ${v.timestamp} | Canal: ${v.author.name}`,
-      id: `${usedPrefix}play ${v.url}` 
+      id: `${usedPrefix}play ${v.url}`
     }))
 
     const interactive = proto.Message.InteractiveMessage.fromObject({

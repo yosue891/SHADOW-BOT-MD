@@ -8,7 +8,6 @@ export async function all(m, { chatUpdate } = {}) {
     return
   }
 
-  // Desempaquetar capas de mensajes si vienen envueltos en viewOnceMessage, ephemeral, etc.
   let msgContent = m.message
   while (
     msgContent?.viewOnceMessage?.message ||

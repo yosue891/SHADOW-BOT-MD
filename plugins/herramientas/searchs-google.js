@@ -33,7 +33,6 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
 
     let sent = false
 
-    // Intentar enviar la imagen descargando el buffer (más seguro ante bloqueos CDN de WhatsApp)
     for (let i = 0; i < Math.min(results.length, 5); i++) {
       const item = results[i]
       if (!item?.url) continue
@@ -74,7 +73,6 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
       }
     }
 
-    // Fallback: si ninguna descarga directa de buffer funcionó, enviar la primera URL directamente a Baileys
     if (!sent) {
       const item = results[0]
       const caption =

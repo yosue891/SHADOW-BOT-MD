@@ -89,4 +89,4 @@ handler.tags = ['anime'];
 handler.command = ['coffee', 'cafe', 'taza'];
 handler.group = true;
 
-export default handler;                               
+export default handler;

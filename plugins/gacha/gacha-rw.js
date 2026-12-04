@@ -42,12 +42,12 @@ async function buscarImagenDelirius(tag) {
 }
 
 const handler = async (m, { conn, usedPrefix, command }) => {
-  
+
   const chats = global.db.data.chats;
   if (!chats[m.chat]) chats[m.chat] = {};
   const chatData = chats[m.chat];
   if (!chatData.characters) chatData.characters = {};
-  
+
   if (!chatData.gacha && m.isGroup) {
     return m.reply("ꕥ Los comandos de *Gacha* están desactivados en este grupo.\n\nUn *administrador* puede activarlos con el comando:\n» *" + usedPrefix + "gacha on*");
   }

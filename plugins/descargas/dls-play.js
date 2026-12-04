@@ -123,7 +123,6 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
 
     try { await m.react(format === "video" ? "🎬" : "🎵") } catch {}
 
-    // 1. Realizar búsqueda con yt-search (o resolver enlace directo)
     let video = null
     const isDirectLink = isYouTubeUrl(query)
 
@@ -215,7 +214,6 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
       }
     }
 
-    // 2. Procesar la descarga con DixHub /v1/ytdl (con fallback a downloadYouTube)
     let dlRes = await fetchDixYtdl(url, format)
     if (!dlRes) {
       try {

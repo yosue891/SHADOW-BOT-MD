@@ -5,40 +5,28 @@ import cfonts from 'cfonts'
 import { createRequire } from 'module'
 import { fileURLToPath, pathToFileURL } from 'url'
 import { platform } from 'process'
-import * as ws from 'ws'
-import fs, { readdirSync, statSync, unlinkSync, existsSync, mkdirSync, readFileSync, rmSync, watch } from 'fs'
+import fs, { readdirSync, existsSync, mkdirSync, readFileSync, rmSync, watch } from 'fs'
 import yargs from 'yargs'
-import { spawn, execSync } from 'child_process'
-import lodash from 'lodash'
+import { spawn } from 'child_process'
 import { MichiJadiBot } from '../plugins/subbots/subs-conexion.js'
 import chalk from 'chalk'
-import syntaxerror from 'syntax-error'
-import { tmpdir } from 'os'
 import os from 'os'
-import { format } from 'util'
 import boxen from 'boxen'
 import pino from 'pino'
-import Pino from 'pino'
-import path, { join, dirname } from 'path'
+import path, { join } from 'path'
 import { Boom } from '@hapi/boom'
 import { makeWASocket, protoType, serialize } from '../lib/simple.js'
-import { Low, JSONFile } from 'lowdb'
-import { mongoDB, mongoDBV2 } from '../lib/mongoDB.js'
-import store from '../lib/store.js'
-import { proto } from '@whiskeysockets/baileys'
-import pkg from 'google-libphonenumber'
-const { PhoneNumberUtil } = pkg
-const phoneUtil = PhoneNumberUtil.getInstance()
-const { Browsers, DisconnectReason, useMultiFileAuthState, MessageRetryMap, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } = await import('@whiskeysockets/baileys')
-import readline, { createInterface } from 'readline'
+import { SQLiteLow, useSQLiteAuthState, clearSQLiteSession, closeAllSqlite } from '../lib/sqlite-db.js'
+import { peekGroup, invalidateGroup } from '../lib/group-cache.js'
+import { DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } from '@whiskeysockets/baileys'
+import { parsePhoneNumber } from 'awesome-phonenumber'
+import readline from 'readline'
 import qrcodeTerminal from 'qrcode-terminal'
 import NodeCache from 'node-cache'
-const { CONNECTING } = ws
-const { chain } = lodash
-const PORT = process.env.PORT || process.env.SERVER_PORT || 3000
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 const pairingRetryLimit = 40
 const pairingRetryDelay = 5000
+const fatalLogger = pino({ level: 'fatal' }).child({ level: 'fatal' })
 
 let { say } = cfonts
 
@@ -108,8 +96,8 @@ const __dirname = global.__dirname(import.meta.url)
 global.opts = new Object(yargs(process.argv.slice(2)).exitProcess(false).parse())
 global.prefix = new RegExp('^[#!./]')
 
-global.db = new Low(/https?:\/\//.test(opts['db'] || '') ? new cloudDBAdapter(opts['db']) : new JSONFile('database.json'))
-global.DATABASE = global.db; 
+global.db = new SQLiteLow(typeof opts['db'] === 'string' && !/https?:\/\//.test(opts['db']) ? opts['db'] : undefined, 'database.json')
+global.DATABASE = global.db
 global.loadDatabase = async function loadDatabase() {
 if (global.db.data !== null) return global.db.data
 if (global.db._readPromise) return global.db._readPromise
@@ -119,7 +107,6 @@ global.db.data = {
 users: {}, chats: {}, stats: {}, msgs: {}, sticker: {}, settings: {},
 ...(global.db.data || {}),
 }
-global.db.chain = chain(global.db.data)
 return global.db.data
 })()
 try { return await global.db._readPromise }
@@ -132,24 +119,26 @@ if (existsSync(sessionCredsPath)) {
 try {
 const sessionCreds = JSON.parse(readFileSync(sessionCredsPath, 'utf8'))
 if (sessionCreds?.registered !== true) {
+clearSQLiteSession(global.sessions)
 rmSync(global.sessions, { recursive: true, force: true })
 console.log(chalk.yellowBright('\n⚠ Sesión de vinculación incompleta eliminada. Iniciando una nueva vinculación...\n'))
 }
 } catch {
+clearSQLiteSession(global.sessions)
 rmSync(global.sessions, { recursive: true, force: true })
 }
 }
 
-const { state, saveCreds: _initialSaveCreds } = await useMultiFileAuthState(global.sessions)
+const { state, saveCreds: _initialSaveCreds } = await useSQLiteAuthState(global.sessions)
 let saveCreds = _initialSaveCreds
 async function refreshPrincipalAuth() {
 try {
-const fresh = await useMultiFileAuthState(global.sessions)
+const fresh = await useSQLiteAuthState(global.sessions)
 state.creds = fresh.state.creds
 state.keys = fresh.state.keys
 saveCreds = fresh.saveCreds
 connectionOptions.auth.creds = state.creds
-connectionOptions.auth.keys = makeCacheableSignalKeyStore(state.keys, Pino({ level: "fatal" }).child({ level: "fatal" }))
+connectionOptions.auth.keys = makeCacheableSignalKeyStore(state.keys, fatalLogger)
 if (global.conn) global.conn.credsUpdate = saveCreds.bind(global.conn, true)
 } catch {}
 }
@@ -163,7 +152,7 @@ console.log(chalk.gray(`[ Baileys ] Usando versión integrada: ${error.message}`
 }
 const msgRetryCounterMap = new Map()
 const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 120, useClones: false })
-const userDevicesCache = new NodeCache({ stdTTL: 300, checkperiod: 120, useClones: false })
+const userDevicesCache = new NodeCache({ stdTTL: 3600, checkperiod: 300, useClones: false })
 let phoneNumber = process.env.BOT_NUMBER || process.env.PHONE_NUMBER || global.botNumber
 const methodCodeQR = process.argv.includes("qr") || process.argv.includes("--qr")
 const methodCode = process.argv.includes("code") || process.argv.includes("--code")
@@ -177,7 +166,7 @@ let opcion
 if (methodCodeQR) {
 opcion = '1'
 }
-if (!methodCodeQR && !methodCode && !fs.existsSync(`./${sessions}/creds.json`)) {
+if (!methodCodeQR && !methodCode && !state.creds.registered) {
 if (!process.stdin.isTTY) {
 opcion = phoneNumber ? '2' : '1'
 console.log(chalk.yellowBright(`\n⚠ Sin terminal interactiva: se usará el método ${opcion === '2' ? 'código de 8 dígitos' : 'QR'} automáticamente.\n`))
@@ -187,9 +176,9 @@ do {
 opcion = await question(chalk.magentaBright('  ➤ Opción [1/2]: '))
 if (!/^[1-2]$/.test(opcion)) {
 console.log(chalk.bold.redBright(`No se permiten numeros que no sean 1 o 2, tampoco letras o símbolos especiales.`))
-}} while (opcion !== '1' && opcion !== '2' || fs.existsSync(`./${sessions}/creds.json`))
+}} while (opcion !== '1' && opcion !== '2' || state.creds.registered)
 }
-} 
+}
 
 console.info = () => { }
 
@@ -201,11 +190,13 @@ browser: ['Ubuntu', 'Chrome', '20.0.04'],
 ...(currentBaileysVersion ? { version: currentBaileysVersion } : {}),
 auth: {
 creds: state.creds,
-keys: makeCacheableSignalKeyStore(state.keys, Pino({ level: "fatal" }).child({ level: "fatal" })),
+keys: makeCacheableSignalKeyStore(state.keys, fatalLogger),
 },
  markOnlineOnConnect: false,
-generateHighQualityLinkPreview: true, 
+generateHighQualityLinkPreview: false,
 syncFullHistory: false,
+shouldSyncHistoryMessage: () => false,
+shouldIgnoreJid: (jid) => jid === 'status@broadcast' || jid?.endsWith('@newsletter'),
 getMessage: async (key) => {
 try {
 let jid = jidNormalizedUser(key.remoteJid);
@@ -217,9 +208,9 @@ return undefined
 msgRetryCounterCache: msgRetryCounterCache || new Map(),
 userDevicesCache: userDevicesCache || new Map(),
 defaultQueryTimeoutMs: 60000,
-cachedGroupMetadata: async (jid) => globalThis.conn?.chats?.[jid]?.metadata,
-keepAliveIntervalMs: 45000, 
-maxIdleTimeMs: 120000, 
+cachedGroupMetadata: async (jid) => peekGroup(globalThis.conn, jid)?.data,
+keepAliveIntervalMs: 30000,
+maxIdleTimeMs: 120000,
 }
 
 let reloadHandlerImpl
@@ -330,13 +321,16 @@ if (writingDatabase) return
 writingDatabase = true
 try {
 if (global.db.data) await global.db.write()
-if (opts['autocleartmp'] && (global.support || {}).find) {
-const tmpDirs = [os.tmpdir(), 'tmp', `${jadi}`]
-tmpDirs.forEach((filename) => spawn('find', [filename, '-amin', '3', '-type', 'f', '-delete']))
-}
-} catch (error) { console.error('Error guardando database.json:', error) }
+} catch (error) { console.error('Error guardando SQLite:', error) }
 finally { writingDatabase = false }
 }, 30 * 1000)
+
+const flushAndClose = () => {
+try { if (global.db?.data) global.db.write() } catch {}
+closeAllSqlite()
+}
+process.once('SIGINT', () => { flushAndClose(); process.exit(0) })
+process.once('SIGTERM', () => { flushAndClose(); process.exit(0) })
 }
 
 if (!state.creds.registered && (opcion === '2' || methodCode) && global._pairingNumber) {
@@ -346,44 +340,37 @@ if (!state.creds.registered && (opcion === '2' || methodCode) && global._pairing
 }
 
 const lidCache = global.__shadowLidCache || (global.__shadowLidCache = new Map())
+const MAX_LID_CACHE = 5000
+function setLidCache(k, v) {
+if (lidCache.size >= MAX_LID_CACHE) lidCache.delete(lidCache.keys().next().value)
+lidCache.set(k, v)
+}
 
-async function resolveLidToRealJid(lidJid, groupJid, maxRetries = 3, retryDelay = 1000) {
+async function resolveLidToRealJid(lidJid, groupJid, maxRetries = 2, retryDelay = 1000) {
 if (!lidJid?.endsWith("@lid") || !groupJid?.endsWith("@g.us")) return lidJid?.includes("@") ? lidJid : `${lidJid}@s.whatsapp.net`
-const cached = lidCache.get(lidJid);
-if (cached) return cached;
-const lidToFind = lidJid.split("@")[0];
-let attempts = 0
-while (attempts < maxRetries) {
+const cached = lidCache.get(lidJid)
+if (cached) return cached
+const lidToFind = lidJid.split("@")[0]
+for (let attempts = 0; attempts < maxRetries; attempts++) {
 try {
 const metadata = await conn.groupMetadata(groupJid)
 if (!metadata?.participants) throw new Error("No se obtuvieron participantes")
 for (const participant of metadata.participants) {
-try {
-const participantJid = participant.phoneNumber || participant.jid || participant.id
-if (!participantJid) continue
 if (participant.lid?.split('@')[0] === lidToFind && participant.phoneNumber) {
-lidCache.set(lidJid, participant.phoneNumber)
+setLidCache(lidJid, participant.phoneNumber)
 return participant.phoneNumber
 }
-const contactDetails = await conn.onWhatsApp(participantJid)
-if (!contactDetails?.[0]?.lid) continue
-const possibleLid = contactDetails[0].lid.split("@")[0]
-if (possibleLid === lidToFind) {
-lidCache.set(lidJid, participantJid)
-return participantJid
-}} catch (e) {
-continue
-}}
-lidCache.set(lidJid, lidJid)
+}
+setLidCache(lidJid, lidJid)
 return lidJid
-} catch (e) {
-attempts++
-if (attempts >= maxRetries) {
-lidCache.set(lidJid, lidJid)
+} catch {
+if (attempts + 1 >= maxRetries) {
+setLidCache(lidJid, lidJid)
 return lidJid
 }
-await new Promise(resolve => setTimeout(resolve, retryDelay))
-}}
+await delay(retryDelay)
+}
+}
 return lidJid
 }
 
@@ -660,15 +647,21 @@ try {
     }
 if (conn.handler) conn.ev.off('messages.upsert', conn.handler)
 if (conn.participantsUpdate) conn.ev.off('group-participants.update', conn.participantsUpdate)
+if (conn.groupsUpdate) conn.ev.off('groups.update', conn.groupsUpdate)
 if (conn.connectionUpdate) conn.ev.off('connection.update', conn.connectionUpdate)
 if (conn.credsUpdate) conn.ev.off('creds.update', conn.credsUpdate)
 const activeSocket = conn
 conn.handler = (update) => handler.handler.call(activeSocket, update).catch(error => console.error('Error procesando mensajes:', error))
 conn.participantsUpdate = (update) => handler.participantsUpdate?.call(activeSocket, update).catch(error => console.error('Error en participantsUpdate:', error))
+conn.groupsUpdate = (updates) => {
+  if (!Array.isArray(updates)) return
+  for (const u of updates) if (u?.id) invalidateGroup(activeSocket, u.id)
+}
 conn.connectionUpdate = connectionUpdate.bind(global.conn)
 conn.credsUpdate = saveCreds.bind(global.conn, true)
 conn.ev.on('messages.upsert', conn.handler)
 conn.ev.on('group-participants.update', conn.participantsUpdate)
+conn.ev.on('groups.update', conn.groupsUpdate)
 conn.ev.on('connection.update', conn.connectionUpdate)
 conn.ev.on('creds.update', conn.credsUpdate)
 isInit = false
@@ -687,10 +680,10 @@ mkdirSync(rtU, { recursive: true })
 global.rutaJadiBot = rtU
 if (global.MichiJadibts) {
 if (!existsSync(global.rutaJadiBot)) {
-mkdirSync(global.rutaJadiBot, { recursive: true }) 
+mkdirSync(global.rutaJadiBot, { recursive: true })
 console.log(chalk.bold.cyan(`ꕥ La carpeta: ${jadi} se creó correctamente.`))
 } else {
-console.log(chalk.bold.cyan(`ꕥ La carpeta: ${jadi} ya está creada.`)) 
+console.log(chalk.bold.cyan(`ꕥ La carpeta: ${jadi} ya está creada.`))
 }
 const readRutaJadiBot = readdirSync(rutaJadiBot)
 if (readRutaJadiBot.length > 0) {
@@ -725,14 +718,16 @@ function sortPlugins() {
 
 async function loadPluginFile(relPath, cacheBust = false) {
   const abs = join(pluginFolder, relPath)
-  if (!existsSync(abs)) { delete global.plugins[relPath]; return }
+  if (!existsSync(abs)) { delete global.plugins[relPath]; global.__pluginsVersion = (global.__pluginsVersion || 0) + 1; return }
   try {
     const url = pathToFileURL(abs).href
     const mod = await import(cacheBust ? `${url}?update=${Date.now()}` : url)
     global.plugins[relPath] = normalizeOurinPlugin(mod)
+    global.__pluginsVersion = (global.__pluginsVersion || 0) + 1
   } catch (e) {
     console.error(`Error al cargar plugin '${relPath}': ${e?.stack || e}`)
     delete global.plugins[relPath]
+    global.__pluginsVersion = (global.__pluginsVersion || 0) + 1
   }
 }
 
@@ -782,9 +777,13 @@ function normalizeOurinPlugin(mod) {
   return base
 }
 async function filesInit() {
-for (const relPath of scanPluginFiles()) {
-await loadPluginFile(relPath)
-}}
+const files = scanPluginFiles()
+const batchSize = 24
+for (let i = 0; i < files.length; i += batchSize) {
+await Promise.all(files.slice(i, i + batchSize).map(relPath => loadPluginFile(relPath)))
+}
+sortPlugins()
+}
 await filesInit()
 try { serialize() } catch (e) { console.error('re-serialize after filesInit failed', e) }
 console.log(chalk.cyan(`[ ✿ ] Plugins cargados: ${Object.keys(global.plugins).length}`))
@@ -821,12 +820,21 @@ conn?.logger?.error?.(`error al reescanear plugins: ${e?.message || e}`)
 }
 }
 Object.freeze(global.reload)
+const reloadTimers = new Map()
+function debouncedReload(ev, filename) {
+const key = String(filename || '*')
+clearTimeout(reloadTimers.get(key))
+reloadTimers.set(key, setTimeout(() => {
+reloadTimers.delete(key)
+global.reload(ev, filename)
+}, 250))
+}
 function watchPlugins(dir = pluginFolder) {
 try {
-watch(dir, { recursive: true }, global.reload)
+watch(dir, { recursive: true }, debouncedReload)
 } catch {
 const walk = (d) => {
-try { watch(d, (event, filename) => global.reload(event, filename ? path.relative(pluginFolder, join(d, String(filename))) : undefined)) } catch {}
+try { watch(d, (event, filename) => debouncedReload(event, filename ? path.relative(pluginFolder, join(d, String(filename))) : undefined)) } catch {}
 for (const entry of readdirSync(d, { withFileTypes: true })) {
 if (entry.isDirectory() && !entry.name.startsWith('.')) walk(join(d, entry.name))
 }
@@ -836,9 +844,15 @@ walk(dir)
 }
 watchPlugins()
 await global.reloadHandler()
-fs.watchFile(join(__dirname, 'handler.js'), () => {
-  global.reloadHandler(false).catch(console.error)
+let handlerWatchTimer
+try {
+watch(join(__dirname, 'handler.js'), () => {
+clearTimeout(handlerWatchTimer)
+handlerWatchTimer = setTimeout(() => {
+global.reloadHandler(false).catch(console.error)
+}, 250)
 })
+} catch {}
 rl.close()
 async function _quickTest() {
 const test = await Promise.all([
@@ -933,13 +947,12 @@ async function isValidPhoneNumber(number) {
 try {
 number = number.replace(/\s+/g, '')
 if (number.startsWith('+521')) {
-number = number.replace('+521', '+52');
+number = number.replace('+521', '+52')
 } else if (number.startsWith('+52') && number[4] === '1') {
-number = number.replace('+52 1', '+52');
+number = number.replace('+52 1', '+52')
 }
-const parsedNumber = phoneUtil.parseAndKeepRawInput(number)
-return phoneUtil.isValidNumber(parsedNumber)
-} catch (error) {
+return parsePhoneNumber(number).valid
+} catch {
 return false
 }}
 

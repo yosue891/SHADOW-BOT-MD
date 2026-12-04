@@ -1,5 +1,5 @@
 import os from 'os'
-import { execSync} from 'child_process'
+import fs from 'fs'
 
 let handler = async (m, { conn, usedPrefix, command, participants, isOwner}) => {
   try {
@@ -60,7 +60,7 @@ let handler = async (m, { conn, usedPrefix, command, participants, isOwner}) => 
 
     let pkgInfo = {}
     try {
-      pkgInfo = JSON.parse(execSync('cat package.json').toString())
+      pkgInfo = JSON.parse(await fs.promises.readFile('package.json', 'utf8'))
 } catch (e) {
       pkgInfo = { name: 'bot', version: '❓ desconocida'}
 }

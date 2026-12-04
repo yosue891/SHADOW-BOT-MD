@@ -17,7 +17,7 @@ let handler = async (m, { conn, participants, groupMetadata, text, args, usedPre
     } else {
         str = `\`${name2}\` *está haciendo pucheros.*`.trim();
     }
-    
+
     if (m.isGroup) {
         try {
             await enviarReaccionAnime(conn, m, { reaccion: 'pout', caption: str, mentions: [who] });
@@ -33,4 +33,4 @@ handler.tags = ['anime'];
 handler.command = ['pout', 'pucheros'];
 handler.group = true;
 
-export default handler;                 
+export default handler;

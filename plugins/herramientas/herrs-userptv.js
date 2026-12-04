@@ -57,7 +57,7 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
     } catch (e) {
       return m.reply(`❌ No se pudo resolver el enlace del canal.\n> Detalles: ${e.message}`)
     }
-  } 
+  }
   else if (target.includes('chat.whatsapp.com/')) {
     try {
       const htmlRes = await axios.get(target, {
@@ -66,7 +66,7 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
         },
         timeout: 10000
       })
-      
+
       const matchUrl = htmlRes.data.match(/whatsapp:\/\/chat\?code=([a-zA-Z0-9_-]+)/)
       const matchId = htmlRes.data.match(/"g\.us.*?id":"(\d+@g\.us)"/) || htmlRes.data.match(/"chat_jid":"(\d+@g\.us)"/)
 
@@ -75,7 +75,7 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
       } else {
         let code = target.match(/chat\.whatsapp\.com\/([a-zA-Z0-9]{20,24})/)?.[1]
         if (!code) throw new Error('No se pudo extraer el código de invitación del enlace.')
-        
+
         try {
           let queryGroup = await conn.query({
             tag: 'iq',
@@ -95,7 +95,7 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
     } catch (e) {
       return m.reply(`❌ No se pudo obtener la ID del grupo.\n> Detalles: ${e.message}`)
     }
-  } 
+  }
   else if (/^\d+$/.test(target.replace(/[-+()\s]/g, ''))) {
     let cleanNumber = target.replace(/[-+()\s]/g, '')
     chatId = `${cleanNumber}@s.whatsapp.net`

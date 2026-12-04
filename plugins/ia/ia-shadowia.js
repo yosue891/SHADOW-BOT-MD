@@ -1,4 +1,3 @@
-
 import axios from 'axios'
 
 const API_URL = 'https://api-gohan-v1.onrender.com/ai/gemini?text='
@@ -69,7 +68,6 @@ export function limpiarMemoria(chat) {
 
 const haceMinutos = (ts) => Math.max(1, Math.round((Date.now() - ts) / 60000))
 
-
 const limpiar = (s = '') =>
   String(s)
     .toLowerCase()
@@ -101,11 +99,6 @@ export function esAdminParticipante(p) {
   return p?.admin === 'admin' || p?.admin === 'superadmin' || p?.isAdmin === true || p?.isSuperAdmin === true
 }
 
-/**
- * Extrae el valor de "cambia el nombre del grupo a X" / "pon la descripción por X".
- * @param {string} texto texto original (sin normalizar)
- * @param {RegExp} patron debe capturar el grupo 1 = verbo+campo
- */
 export function extraerValor(texto, patron) {
   const limpio = sinMenciones(texto).trim()
   const m = patron.exec(limpio)
@@ -121,13 +114,6 @@ export function extraerValor(texto, patron) {
 const RE_NOMBRE = /^(cambia|cambiar|pon|poner|pone|actualiza|actualizar|renombra|renombrar)\s+(el\s+)?(nombre|titulo|t[ií]tulo|subject)/i
 const RE_DESC = /^(cambia|cambiar|pon|poner|pone|actualiza|actualizar)\s+(la\s+)?(descripcion|descripci[oó]n|desc)/i
 
-/**
- * Interpreta la orden del owner y devuelve una intención determinista.
- * No depende de la IA: es puro texto -> acción.
- * El ORDEN importa: demote va antes que promote (por "quítale el admin"),
- * y «usa <comando>» va antes que la ayuda.
- * @returns {{action:string, value?:string, extra?:string, needsGroup?:boolean, needsAdmin?:boolean, reason?:string}}
- */
 export function parsearOrden(rawText = '') {
   const t = limpiar(rawText).trim()
   const tSinSignos = sinSignos(t)
@@ -244,7 +230,6 @@ export function esProtegido(jid, { botJid, ownerGrupo, ownerBot }) {
   return null
 }
 
-
 const handler = async (m, { conn, args, text, isROwner, isOwner, usedPrefix, command, isBotAdmin: isBotAdminCtx }) => {
   if (!isROwner && !isOwner) {
     return conn.reply(m.chat, '⛔ Uy no, cariño. Shadowia solo le hace caso a los owners del bot 😏\n\nConsíguete un dueño y hablamos ✨', m)
@@ -274,11 +259,6 @@ const handler = async (m, { conn, args, text, isROwner, isOwner, usedPrefix, com
 
   const avisar = async (texto, opciones) => conn.reply(m.chat, texto, m, opciones)
 
-  /**
-   * Shadowia siempre anuncia lo que va a hacer ANTES de hacerlo.
-   * @param {string} texto aviso previo
-   * @param {string} emoji reacción mientras trabaja
-   */
   const manosALaObra = async (texto, emoji = '🛠️') => {
     await avisar(texto)
     await m.react?.(emoji)

@@ -1,4 +1,5 @@
-const userSpamData = {}
+const userSpamData = new Map()
+const MAX_SPAM_ENTRIES = 2000
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 let handler = m => m
@@ -8,23 +9,24 @@ handler.before = async function (m, { conn, isAdmin, isBotAdmin, isOwner, isROwn
   const bot = global.db.data.settings[conn.user.jid] || {}
 
   if (!bot.antiSpam) return
-  if (m.isGroup && chat.modoadmin) return  
+  if (m.isGroup && chat.modoadmin) return
 
   if (isOwner || isROwner || isAdmin || isPrems) return
 
   const sender = m.sender
   const currentTime = Date.now()
-  const timeWindow = 15000   
+  const timeWindow = 15000
   const messageLimit = 15
 
-  if (!(sender in userSpamData)) {
-    userSpamData[sender] = {
+  let userData = userSpamData.get(sender)
+  if (!userData) {
+    if (userSpamData.size >= MAX_SPAM_ENTRIES) userSpamData.delete(userSpamData.keys().next().value)
+    userSpamData.set(sender, {
       lastMessageTime: currentTime,
       messageCount: 1,
       antiBan: 0
-    }
+    })
   } else {
-    const userData = userSpamData[sender]
     const timeDifference = currentTime - userData.lastMessageTime
 
     if (timeDifference <= timeWindow) {

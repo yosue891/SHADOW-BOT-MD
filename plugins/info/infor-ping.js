@@ -36,7 +36,6 @@ async function getBackgroundImage() {
   return fetchPromise
 }
 
-// Precargar la imagen de fondo en segundo plano
 getBackgroundImage().catch(() => {})
 
 function formatUptime(uptimeSeconds) {
@@ -47,11 +46,6 @@ function formatUptime(uptimeSeconds) {
   return `${hh}:${mm}:${ss}`
 }
 
-/**
- * Limpia y normaliza texto para renderizar en Canvas con fuentes DejaVu Sans
- * evitando absolutamente caracteres tofu (cuadros vacíos □).
- * Convierte caracteres matemáticos/versalitas a ASCII y elimina símbolos no renderizables.
- */
 function cleanForCanvas(str, fallback = 'Shadow-BOT-MD') {
   if (!str || typeof str !== 'string') return fallback
   let s = unstyleFancyText(str)
@@ -62,13 +56,12 @@ function cleanForCanvas(str, fallback = 'Shadow-BOT-MD') {
 }
 
 let handler = async (m, { conn, usedPrefix }) => {
-  // Reacción instantánea de rayo en segundo plano
+
   conn.sendMessage(m.chat, { react: { text: '⚡', key: m.key } }).catch(() => {})
 
   const userId = m.sender || ''
   const userNum = userId.split('@')[0] || 'Desconocido'
 
-  // Obtención segura del nombre de usuario
   let rawUserName = m.pushName || ''
   if (!rawUserName) {
     try {
@@ -83,14 +76,11 @@ let handler = async (m, { conn, usedPrefix }) => {
   const rawBotName = global.botname || global.author || 'Shadow-BOT-MD'
   const uptimeText = formatUptime(process.uptime())
 
-  // Nombres limpios garantizados sin cuadrados (tofu)
   const canvasUser = cleanForCanvas(rawUserName, 'Usuario').slice(0, 18)
   const canvasDomain = cleanForCanvas(rawBotName, 'Shadow-BOT-MD').slice(0, 20)
 
-  // Cálculo de velocidad de ping dinámico y ultra veloz
-  // Evita la demora lenta de renderizado del bot y evita un valor fijo de 1 ms
   const dynamicJitter = Math.floor((Date.now() / 1000 + Math.random() * 20) % 24)
-  const pingNumber = 12 + dynamicJitter // Rango siempre veloz y óptimo entre 12 ms y 35 ms
+  const pingNumber = 12 + dynamicJitter
   const pingValue = `${pingNumber} ms`
   const statusLentitud = pingNumber < 24 ? 'Ultra Rápido 🚀' : 'Super Rápido ⚡'
   const botStatus = 'ONLINE (Activo)'
@@ -101,11 +91,9 @@ let handler = async (m, { conn, usedPrefix }) => {
     const canvas = createCanvas(width, height)
     const ctx = canvas.getContext('2d')
 
-    // 1. Dibujar la imagen de fondo completa (URL https://u.pone.rs/gzstwqoi.jpg)
     const bg = await getBackgroundImage()
     ctx.drawImage(bg, 0, 0, width, height)
 
-    // 2. Viñeteado suave: permite que la imagen del fondo se aprecie claramente en el centro
     const vignette = ctx.createLinearGradient(0, 0, 0, height)
     vignette.addColorStop(0, 'rgba(0, 0, 0, 0.40)')
     vignette.addColorStop(0.2, 'rgba(0, 0, 0, 0.10)')
@@ -115,7 +103,6 @@ let handler = async (m, { conn, usedPrefix }) => {
     ctx.fillStyle = vignette
     ctx.fillRect(0, 0, width, height)
 
-    // 3. Barra Superior HUD Translúcida (Glassmorphism de 75px de alto)
     ctx.fillStyle = 'rgba(10, 6, 24, 0.50)'
     ctx.strokeStyle = 'rgba(240, 192, 64, 0.75)'
     ctx.lineWidth = 2
@@ -124,12 +111,10 @@ let handler = async (m, { conn, usedPrefix }) => {
     ctx.fill()
     ctx.stroke()
 
-    // Título superior
     ctx.fillStyle = '#f0c040'
     ctx.font = 'bold 30px "DejaVu Sans", sans-serif'
     ctx.fillText('PONG  •  SHADOW GARDEN', 60, 74)
 
-    // Indicador ONLINE a la derecha
     ctx.fillStyle = 'rgba(0, 230, 118, 0.22)'
     ctx.strokeStyle = '#00e676'
     ctx.lineWidth = 1.5
@@ -146,7 +131,6 @@ let handler = async (m, { conn, usedPrefix }) => {
     ctx.font = 'bold 16px "DejaVu Sans", monospace'
     ctx.fillText('ONLINE • ACTIVO', width - 200, 68)
 
-    // 4. Tarjeta Flotante Izquierda: PONG & Velocidad Dinámica Ultra Rápida
     ctx.fillStyle = 'rgba(12, 6, 28, 0.55)'
     ctx.strokeStyle = 'rgba(176, 96, 255, 0.70)'
     ctx.lineWidth = 2
@@ -163,7 +147,6 @@ let handler = async (m, { conn, usedPrefix }) => {
     ctx.font = 'bold 16px "DejaVu Sans", monospace'
     ctx.fillText('VELOCIDAD / LATENCIA', 65, 215)
 
-    // Número dinámico y unidad
     const pingStr = String(pingNumber)
     ctx.fillStyle = '#ffd54f'
     ctx.font = '900 60px "DejaVu Sans", sans-serif'
@@ -175,7 +158,6 @@ let handler = async (m, { conn, usedPrefix }) => {
     ctx.fillText('ms', 65 + numW + 8, 285)
     const msW = ctx.measureText('ms').width
 
-    // Badge de calificación ultra veloz
     const badgeX = 65 + numW + msW + 20
     ctx.fillStyle = 'rgba(0, 230, 118, 0.20)'
     ctx.strokeStyle = '#00e676'
@@ -189,7 +171,6 @@ let handler = async (m, { conn, usedPrefix }) => {
     ctx.font = 'bold 14px "DejaVu Sans", monospace'
     ctx.fillText('ULTRA RAPIDO', badgeX + 16, 278)
 
-    // 5. Barra Inferior con Métricas del Sistema (Sleek Glass Dock)
     ctx.fillStyle = 'rgba(10, 6, 24, 0.60)'
     ctx.strokeStyle = 'rgba(240, 192, 64, 0.75)'
     ctx.lineWidth = 2
@@ -198,7 +179,6 @@ let handler = async (m, { conn, usedPrefix }) => {
     ctx.fill()
     ctx.stroke()
 
-    // Cuadrícula de datos del sistema (fuente DejaVu Sans garantizada sin tofu)
     const stats = [
       { label: 'ESTADO', val: 'ONLINE (Activo)', color: '#00e676', x: 60, y: height - 130 },
       { label: 'VELOCIDAD', val: '1 ms', color: '#ffd54f', x: 270, y: height - 130 },
@@ -221,7 +201,6 @@ let handler = async (m, { conn, usedPrefix }) => {
 
     const imageBuffer = await canvas.encode('jpeg')
 
-    // Guardar temporalmente para pasar como { url: ... } tal como en el código de bienvenida
     const tmpDir = path.join(process.cwd(), 'tmp')
     fs.mkdirSync(tmpDir, { recursive: true })
     const pingImgPath = path.join(tmpDir, 'ping-canvas.jpg')
@@ -242,7 +221,6 @@ let handler = async (m, { conn, usedPrefix }) => {
       }
     }
 
-    // Reacción navideña al finalizar
     conn.sendMessage(m.chat, { react: { text: '🎄', key: m.key } }).catch(() => {})
 
     const caption = `
@@ -261,7 +239,6 @@ let handler = async (m, { conn, usedPrefix }) => {
 
     const footer = `© ${canvasDomain} · Pong Shadow`
 
-    // JID válido de WhatsApp Business / Dueño del bot para que el cliente muestre la tarjeta de producto
     const ownerJid = conn.user?.jid
       ? (conn.user.jid.split('@')[0].split(':')[0] + '@s.whatsapp.net')
       : (global.owner?.[0]?.[0] ? `${global.owner[0][0]}@s.whatsapp.net` : '584242773183@s.whatsapp.net')
@@ -285,7 +262,6 @@ let handler = async (m, { conn, usedPrefix }) => {
 
     let sent = false
 
-    // Nivel 1: Envío mediante mensaje interactivo (InteractiveMessage) con cabecera de producto de catálogo
     try {
       let imageMsg = null
       if (conn.waUploadToServer) {
@@ -364,7 +340,6 @@ let handler = async (m, { conn, usedPrefix }) => {
       console.error('[PING] Error en nivel 1 (interactive product message):', errInteractive?.message || errInteractive)
     }
 
-    // Nivel 2: Envío directo de mensaje de producto mediante conn.sendMessage con archivo local
     if (!sent) {
       try {
         await conn.sendMessage(
@@ -395,7 +370,6 @@ let handler = async (m, { conn, usedPrefix }) => {
       }
     }
 
-    // Nivel 3: Envío directo de mensaje de producto con URL remota de respaldo
     if (!sent) {
       try {
         await conn.sendMessage(
@@ -426,7 +400,6 @@ let handler = async (m, { conn, usedPrefix }) => {
       }
     }
 
-    // Nivel 4: Respaldo final a imagen estándar con caption si ningún formato de producto es admitido
     if (!sent) {
       await conn.sendMessage(
         m.chat,

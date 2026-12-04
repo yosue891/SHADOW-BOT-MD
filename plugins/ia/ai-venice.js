@@ -108,7 +108,6 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
 
         }
 
-
         const fkontak = {
 
             key: { participants: '0@s.whatsapp.net', fromMe: false, id: 'Halo' },

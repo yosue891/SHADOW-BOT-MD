@@ -328,7 +328,6 @@ async function probeVideo(file, ffmpegBin) {
       throw err
     }
 
-    // Fallback utilizando ffmpeg si ffprobe no está instalado
     try {
       await execFileAsync(ffmpegBin, ['-i', file])
     } catch (ffmpegErr) {
@@ -847,7 +846,6 @@ let handler = async (m, extra = {}) => {
   const rawArgs = Array.isArray(args) ? args : String(args || '').split(/\s+/)
   const rawOpt = (rawArgs[0] || '').toLowerCase().trim().replace(/^--?/, '')
 
-  // 1. Cancelar sesión activa
   if (['cancelar', 'cancel'].includes(rawOpt)) {
     if (SCANAL_SESIONES.has(claveSesion)) {
       SCANAL_SESIONES.delete(claveSesion)
@@ -859,7 +857,6 @@ let handler = async (m, extra = {}) => {
   const isCropArg = rawArgs.some(arg => ['crop', 'c', 'cuadrado', '--crop', '-c'].includes(arg.toLowerCase().trim()))
   const isCrop = isCropArg || Boolean(sesion?.isCrop)
 
-  // 2. Resolver enlace o JID del canal
   let channelUrl = rawArgs.find(arg => getChannelCode(arg) || arg.includes('@newsletter'))
 
   if (!channelUrl && sesion?.channelUrl) {
@@ -870,7 +867,6 @@ let handler = async (m, extra = {}) => {
     channelUrl = global.idcanal
   }
 
-  // 3. Detectar contenido multimedia
   const message = m.message || {}
   const context = getContext(message) || (m.quoted ? m.quoted : null)
   const quoted = context?.quotedMessage || (m.quoted ? m.quoted.message : null)
@@ -943,7 +939,7 @@ let handler = async (m, extra = {}) => {
   const ffmpegBin = await obtenerRutaFfmpeg()
 
   try {
-    // CASO 1: MODO DIRECTO (1 solo paso cuando el objetivo es un video)
+
     if (!sesion && videoObj) {
       const rawTarget = directVideo ? m : (m.quoted || { message: quoted })
       const videoBuffer = await descargarCualquierMedia(rawTarget, sock, 'video')
@@ -966,7 +962,6 @@ let handler = async (m, extra = {}) => {
         }
       }
 
-      // Si el video tiene audio, se publica directamente al canal en 1 solo paso
       if (hasAudioTrack) {
         const converted = await convertVideo(
           inputVisual,
@@ -1001,7 +996,6 @@ let handler = async (m, extra = {}) => {
         )
       }
 
-      // Si el video no tiene audio, guardamos el video como paso 1
       SCANAL_SESIONES.set(claveSesion, {
         bufferVisual: videoBuffer,
         tipoVisual: 'video',
@@ -1023,7 +1017,6 @@ let handler = async (m, extra = {}) => {
       )
     }
 
-    // CASO 2: PASO 1 (Sin sesión previa) - Guardar Imagen/Sticker o Audio
     if (!sesion) {
       if (visualObj && !audioObj) {
         const rawTarget = m.quoted ? m.quoted : m
@@ -1085,7 +1078,6 @@ let handler = async (m, extra = {}) => {
       }
     }
 
-    // CASO 3: PASO 2 (Completando sesión activa)
     if (sesion) {
       if (sesion.bufferVisual && !sesion.bufferAudio) {
         if (!audioObj) {

@@ -17,8 +17,8 @@ let handler = async (m, { conn, participants, groupMetadata, text, args, usedPre
     } else {
         str = `\`${name2}\` *se embarazó a sí mismo >.<.*`.trim();
     }
-    
-    if (m.isGroup) { 
+
+    if (m.isGroup) {
         try {
             await enviarReaccionAnime(conn, m, { reaccion: 'preg', caption: str, mentions: [who] });
         } catch (e) {

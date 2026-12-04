@@ -9,7 +9,7 @@ async function uploadToCatbox(buffer) {
   const form = new FormData()
   form.append('reqtype', 'fileupload')
   form.append('fileToUpload', buffer, `file.${ext}`)
-  
+
   const response = await axios.post('https://catbox.moe/user/api.php', form, {
     headers: form.getHeaders()
   })

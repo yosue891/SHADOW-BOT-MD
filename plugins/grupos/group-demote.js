@@ -1,20 +1,20 @@
 var handler = async (m, { conn, usedPrefix, command, text, groupMetadata }) => {
 let mentionedJid = await m.mentionedJid
-let user = mentionedJid && mentionedJid.length 
-  ? mentionedJid[0] 
-  : m.quoted && await m.quoted.sender 
-    ? await m.quoted.sender 
+let user = mentionedJid && mentionedJid.length
+  ? mentionedJid[0]
+  : m.quoted && await m.quoted.sender
+    ? await m.quoted.sender
     : null
 
-if (!user) 
+if (!user)
   return conn.reply(m.chat, '《✧》 Debes mencionar al usuario que deseas degradar de administrador.', m)
 
 try {
 const groupInfo = await conn.groupMetadata(m.chat)
-const participant = groupInfo.participants.find(p => 
-  p.id === user || 
-  p.jid === user || 
-  p.lid === user || 
+const participant = groupInfo.participants.find(p =>
+  p.id === user ||
+  p.jid === user ||
+  p.lid === user ||
   p.phoneNumber === user
 )
 

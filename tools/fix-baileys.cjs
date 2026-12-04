@@ -4,7 +4,6 @@ const path = require('path')
 try {
   const liaPath = path.join(process.cwd(), 'node_modules', '@itsliaaa', 'baileys')
 
-  // --- Shim para 'ourin' y 'ourin-baileys' desde '@itsliaaa/baileys' ---
   const targets = [
     path.join(process.cwd(), 'node_modules', 'ourin'),
     path.join(process.cwd(), 'node_modules', 'ourin-baileys'),
@@ -31,7 +30,6 @@ try {
     }
   }
 
-  // Verificar @ffmpeg-installer/ffmpeg
   const ffmpegPath = path.join(process.cwd(), 'node_modules', '@ffmpeg-installer', 'ffmpeg')
   if (!fs.existsSync(ffmpegPath)) {
     console.warn('[fix-baileys] ADVERTENCIA: @ffmpeg-installer/ffmpeg no encontrado. Ejecuta: npm install @ffmpeg-installer/ffmpeg')

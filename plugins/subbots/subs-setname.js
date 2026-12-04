@@ -14,7 +14,6 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
 
   let config = {}
 
-  
   if (fs.existsSync(configPath)) {
     try {
       config = JSON.parse(fs.readFileSync(configPath))
@@ -23,7 +22,6 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     }
   }
 
-  
   config.name = text.trim()
 
   try {

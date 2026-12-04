@@ -4,7 +4,7 @@ var handler = async (m, { conn, usedPrefix, command, text }) => {
   if (!text) return conn.reply(m.chat, `🌑 *Discípulo de las Sombras*\nDebes entregar el nombre de un anime o manga para revelar su información.`, m)
 
   try {
-    await m.react('🎭') 
+    await m.react('🎭')
     let res = await fetch('https://api.jikan.moe/v4/manga?q=' + text)
     if (!res.ok) {
       await m.react('✖️')
@@ -45,7 +45,7 @@ var handler = async (m, { conn, usedPrefix, command, text }) => {
     background = await traducir(background)
 
     let animeinfo = `🌑 *Catálogo de las Sombras*
-    
+
 ❖ *Título:* ${title_japanese}
 ❖ *Capítulos:* ${chapters}
 ❖ *Tipo:* ${type}

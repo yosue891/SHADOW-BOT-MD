@@ -17,8 +17,8 @@ let handler = async (m, { conn, participants, groupMetadata, text, args, usedPre
     } else {
         str = `\`${name2}\` *está seduciendo ( ͡° ͜ʖ ͡°).*`.trim();
     }
-    
-    if (m.isGroup) { 
+
+    if (m.isGroup) {
         try {
             await enviarReaccionAnime(conn, m, { reaccion: 'seduce', caption: str, mentions: [who] });
         } catch (e) {

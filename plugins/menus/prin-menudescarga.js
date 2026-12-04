@@ -41,7 +41,7 @@ let handler = async (m, { conn, usedPrefix }) => {
 
     let listaDescargas = `
 *╭──* 🎄 \`DESCARGAS NAVIDEÑAS\` *🎅*
-*│ ❄️* ${usedPrefix}anime <nombre> 
+*│ ❄️* ${usedPrefix}anime <nombre>
 *│ ❄️* ${usedPrefix}apk
 *│ ❄️* ${usedPrefix}facebook
 *│ ❄️* ${usedPrefix}fb
@@ -86,7 +86,7 @@ let handler = async (m, { conn, usedPrefix }) => {
                 interactiveMessage: {
                     header: media ? {
                         hasMediaAttachment: true,
-                        imageMessage: media.imageMessage 
+                        imageMessage: media.imageMessage
                     } : undefined,
                     body: { text: finalMenu },
                     footer: { text: "🎄 ღ𝐒𝐇𝐀𝐃𝐎𝐖-𝐁𝐎𝐓-𝐌𝐃 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍༻๖ۣۜ 🎅" },

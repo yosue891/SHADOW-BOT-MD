@@ -11,8 +11,8 @@ let coin = user.coin || 0
 let bank = user.bank || 0
 let total = (user.coin || 0) + (user.bank || 0)
 const texto = `> ✿ » Economia -  Balance « ✿
- 
-ᰔᩚ Usuario » *${name}*   
+
+ᰔᩚ Usuario » *${name}*
 ⛀ Cartera » *¥${coin.toLocaleString()} ${global.currency}*
 ⚿ Banco » *¥${bank.toLocaleString()} ${global.currency}*
 ⛁ Total » *¥${total.toLocaleString()} ${global.currency}*
@@ -23,7 +23,7 @@ await conn.reply(m.chat, texto, m)
 
 handler.help = ['bal']
 handler.tags = ['rpg']
-handler.command = ['bal', 'balance', 'bank'] 
-handler.group = true 
+handler.command = ['bal', 'balance', 'bank']
+handler.group = true
 
 export default handler

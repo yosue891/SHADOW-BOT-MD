@@ -18,7 +18,7 @@ async function searchStickerPacks(searchTerm, limit = 1) {
     const html = await res.text();
     const $ = cheerio.load(html);
     const packs = [];
-    
+
     $(".sticker-pack-cols").each((i, el) => {
       if (packs.length >= limit) return;
       const linkTag = $(el).find("a");
@@ -79,7 +79,7 @@ async function urlToSticker(url, packname, author) {
   const extension = type ? type.ext : 'png';
   const tmpFile = path.join(tmp, `${Date.now()}.${extension}`);
   const outFile = path.join(tmp, `${Date.now()}.webp`);
-  
+
   await fs.promises.writeFile(tmpFile, imgBuffer);
 
   await new Promise((resolve, reject) => {

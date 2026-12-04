@@ -1,7 +1,3 @@
-// código creado por DvWilkerOFC 
-// github https://github.com/dvwilker
-// no quitar créditos att DvWilkerOFC
-
 import { generateWAMessageFromContent } from '@whiskeysockets/baileys'
 
 let handler = async (m, { conn, text, usedPrefix }) => {

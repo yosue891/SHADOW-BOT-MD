@@ -10,7 +10,7 @@ user = global.db.data.users[m.sender]
 user.coin = user.coin || 0
 user.exp = user.exp || 0
 user.health = user.health || 100
-user.lastHunt = user.lastHunt || 0  
+user.lastHunt = user.lastHunt || 0
 if (user.health < 5)
 return conn.reply(m.chat, `ꕥ No tienes suficiente salud para volver a *cazar*.\n> Usa *"${usedPrefix}heal"* para curarte.`, m)
 const cooldown = 15 * 60 * 1000

@@ -4,7 +4,6 @@ var handler = async (m, { conn, participants, usedPrefix, command, text }) => {
 
   let rawUser = null
 
-  // 1. Obtener de menciones (puede ser array o Promise)
   let mentionedJid = m.mentionedJid
   if (mentionedJid instanceof Promise) {
     try { mentionedJid = await mentionedJid } catch {}
@@ -13,7 +12,6 @@ var handler = async (m, { conn, participants, usedPrefix, command, text }) => {
     rawUser = mentionedJid[0]
   }
 
-  // 2. Si no hay mención, obtener del mensaje citado (puede ser Promise, objeto o string)
   if (!rawUser && m.quoted) {
     try {
       rawUser = m.quoted.sender || m.quoted.participant
@@ -23,22 +21,18 @@ var handler = async (m, { conn, participants, usedPrefix, command, text }) => {
     } catch {}
   }
 
-  // Resolver si rawUser es una Promise pendiente
   if (rawUser instanceof Promise) {
     try {
       rawUser = await rawUser
     } catch {}
   }
 
-  // Si rawUser es un objeto (como en Baileys v0.3.18 / itsliaaa)
   if (rawUser && typeof rawUser === 'object') {
     rawUser = rawUser.phoneNumber || rawUser.phone_number || rawUser.pn || rawUser.id || rawUser.jid || rawUser.lid || ''
   }
 
-  // Normalizar a string seguro
   let user = typeof rawUser === 'string' ? rawUser.trim() : (rawUser ? String(rawUser).trim() : '')
 
-  // 3. Si aún no hay usuario, buscar @número en el texto o número telefónico limpio
   if (!user && text) {
     const mentionMatch = text.match(/@(\d{7,16})/)
     if (mentionMatch) {
@@ -51,7 +45,6 @@ var handler = async (m, { conn, participants, usedPrefix, command, text }) => {
     }
   }
 
-  // 4. Limpieza final de user
   if (user === '[object Object]' || user === '[object Promise]') {
     user = ''
   }
@@ -145,7 +138,6 @@ var handler = async (m, { conn, participants, usedPrefix, command, text }) => {
       )
     }
 
-    // Candidatos de JID para expulsar (probando tanto id, lid, phoneNumber como user para máxima compatibilidad con Baileys/LID)
     const rawCandidates = [
       targetParticipant?.id,
       targetParticipant?.phoneNumber,
@@ -160,7 +152,6 @@ var handler = async (m, { conn, participants, usedPrefix, command, text }) => {
       return j.split(':')[0].replace(/:\d+@/, '@').trim()
     }).filter(Boolean))]
 
-    // 1. ENVIAR EL MENSAJE DE EXPULSIÓN ANTES DE QUE EL BOT ELIMINE AL USUARIO
     await conn.reply(
       m.chat,
       `☽ 『 Shadow Garden 』 ☽\n\nLas sombras han expulsado a @${displayNum}.\n\n✦ Así termina quien desafía las reglas del Reino.\n✦ ¿Quién más desea acompañarlo en la oscuridad eterna?`,
@@ -168,10 +159,8 @@ var handler = async (m, { conn, participants, usedPrefix, command, text }) => {
       { mentions: [mentionJid] }
     )
 
-    // Breve pausa para asegurar que el mensaje llegue al chat antes de que el socket de WhatsApp expulse al usuario
     await new Promise(resolve => setTimeout(resolve, 800))
 
-    // 2. EJECUTAR LA EXPULSIÓN
     let kicked = false
     let lastStatus = null
 

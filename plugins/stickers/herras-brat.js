@@ -48,10 +48,10 @@ var handler = async (m, { conn, usedPrefix, command, text }) => {
 
     try {
         await m.react('🕒')
-        
+
         const apiKey = "yosoyyo_sk_u8qjoidy"
         const apiUrl = `https://yosoyyo-api-ofc.onrender.com/api/brat?text=${encodeURIComponent(textoFinal.trim())}&color=${color.trim().toLowerCase()}&apiKey=${apiKey}`
-        
+
         const response = await axios.get(apiUrl, { responseType: 'arraybuffer' })
 
         let user = globalThis.db.data.users[m.sender] || {}
@@ -71,10 +71,10 @@ var handler = async (m, { conn, usedPrefix, command, text }) => {
             })
         })
 
-        await conn.sendMessage(m.chat, { 
-            sticker: fs.readFileSync(webp), 
-            packname: pack, 
-            author: auth 
+        await conn.sendMessage(m.chat, {
+            sticker: fs.readFileSync(webp),
+            packname: pack,
+            author: auth
         }, { quoted: m })
 
         fs.unlinkSync(img)

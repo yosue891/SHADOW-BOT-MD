@@ -21,7 +21,7 @@ let handler = async (m, { conn }) => {
         const pp = 'https://files.catbox.moe/r15z6m.jpg';
 
         const trio = `\t\t*TRÍO VIOLENTOOOOO!*
-        
+
 ${name1} y ${name2} tienen un *${Math.floor(Math.random() * 100)}%* de compatibilidad como pareja.
 Mientras que ${name1} y ${name3} tienen un *${Math.floor(Math.random() * 100)}%* de compatibilidad.
 Y ${name2} y ${name3} tienen un *${Math.floor(Math.random() * 100)}%* de compatibilidad.

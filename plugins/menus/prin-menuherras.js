@@ -166,7 +166,6 @@ let handler = async (m, { conn, usedPrefix }) => {
       console.warn('[MENU HERRAS] Error en relayMessage, usando fallback:', relayErr?.message)
     }
 
-    // Fallback asegurado: si el cliente no soporta mensajes interactivos o falló el relay
     if (!sent) {
       if (imageBuffer) {
         await conn.sendMessage(

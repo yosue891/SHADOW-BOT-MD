@@ -21,7 +21,7 @@ var handler = async (m, { conn, text, usedPrefix, command, isMods }) => {
       messager = '❀ Los datos ya están actualizados a la última versión.'
     else if (messager.includes('Updating') || messager.includes('ꕥ Actualizando.'))
       messager = '❀ Procesando, actualización completada exitosamente.\n\n' + stdout.toString()
-    
+
     await m.react('✔️')
     await conn.sendMessage(
       m.chat,
@@ -59,7 +59,7 @@ var handler = async (m, { conn, text, usedPrefix, command, isMods }) => {
             `${conflictedFiles.join('\n')}\n\n` +
             `💡 *Para forzar y sobrescribir con la versión de GitHub usa:*\n` +
             `> *${usedPrefix + command} force*`
-          
+
           await conn.sendMessage(
             m.chat,
             {
@@ -76,7 +76,7 @@ var handler = async (m, { conn, text, usedPrefix, command, isMods }) => {
       if (error.message) {
         errorMessage2 += '\n⚠︎ Mensaje de error: ' + error.message
       }
-      
+
       await conn.sendMessage(
         m.chat,
         {

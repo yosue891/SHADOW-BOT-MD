@@ -4,7 +4,7 @@ return conn.reply(m.chat, `ꕤ Debes citar un sticker para convertir a imagen.`,
 }
 await m.react('🕒')
 let xx = m.quoted
-let imgBuffer = await xx.download()   
+let imgBuffer = await xx.download()
 if (!imgBuffer) {
 await m.react('✖️')
 return conn.reply(m.chat, `✩ No se pudo procesar el sticker.`, m)
@@ -15,6 +15,6 @@ await m.react('✔️')
 
 handler.help = ['toimg']
 handler.tags = ['tools']
-handler.command = ['toimg', 'jpg', 'img'] 
+handler.command = ['toimg', 'jpg', 'img']
 
 export default handler

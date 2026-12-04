@@ -3,7 +3,7 @@ let juegos = {}
 function generarSopaDeLetras(palabras) {
   const size = 12
   let grid = Array.from({ length: size }, () => Array(size).fill(' '))
-  
+
   palabras.forEach((p, idx) => {
     if (idx < size) {
       for (let i = 0; i < p.length && i < size; i++) {
@@ -11,7 +11,7 @@ function generarSopaDeLetras(palabras) {
       }
     }
   })
-  
+
   const letras = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
@@ -20,7 +20,7 @@ function generarSopaDeLetras(palabras) {
       }
     }
   }
-  
+
   return grid.map(row => row.join(' ')).join('\n')
 }
 

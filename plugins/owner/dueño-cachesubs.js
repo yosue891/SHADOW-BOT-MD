@@ -21,7 +21,7 @@ var handler = async (m, { conn }) => {
 
       const files = await fs.readdir(botPath);
       for (const file of files) {
-      
+
         if (!['creds.json', 'config.json', 'config.js'].includes(file)) {
           const filePath = path.join(botPath, file);
           const fileStat = await fs.stat(filePath);
@@ -41,7 +41,7 @@ var handler = async (m, { conn }) => {
 
     m.react(totalDeleted ? '✅' : 'ℹ️');
     await conn.reply(
-      m.chat, 
+      m.chat,
       totalDeleted
         ? `> *「✿」* Limpieza completa\nArchivos eliminados: ${totalDeleted}\ncreds.json y config conservados.`
         : `No se eliminaron archivos, solo creds.json y config presentes.`,

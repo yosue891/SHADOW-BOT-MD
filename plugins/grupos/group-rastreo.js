@@ -59,13 +59,13 @@ const handler = async (m, { conn, text}) => {
 *N:* 43 7462
 *W:* 12.4893
 *SS NUMBER:* 6979191519182016
-*IPV6:* fe80::5dcd::ef69::fb22::d9888%12 
+*IPV6:* fe80::5dcd::ef69::fb22::d9888%12
 *UPNP:* Enabled
 *DMZ:* 10.112.42.15
 *MAC:* 5A:78:3E:7E:00
-*ISP:* Ucom unversal 
+*ISP:* Ucom unversal
 *DNS:* 8.8.8.8
-*ALT DNS:* 1.1.1.8.1  
+*ALT DNS:* 1.1.1.8.1
 *DNS SUFFIX:* Dlink
 *WAN:* 100.23.10.15
 *WAN TYPE:* private nat

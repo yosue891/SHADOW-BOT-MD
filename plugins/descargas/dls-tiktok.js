@@ -229,7 +229,6 @@ var handler = async (m, { conn, args, usedPrefix, command }) => {
       shadowInfo += `\n👤 Autor: ${tiktokData.author}`
     }
 
-    // PRIORIDAD 1: Si hay video, SIEMPRE enviar el archivo de video reproducible
     if (tiktokData.video) {
       const standardCaption = `🎄❄️ *DESCARGA NAVIDEÑA COMPLETADA* ❄️🎄\n\n${shadowInfo}\n\n⚔️ *Shadow Garden*`
 
@@ -263,7 +262,6 @@ var handler = async (m, { conn, args, usedPrefix, command }) => {
       return
     }
 
-    // PRIORIDAD 2: Solo si es estrictamente un carrusel de fotos (sin video)
     if (tiktokData.images && tiktokData.images.length > 0) {
       const images = tiktokData.images.slice(0, 10)
       for (let i = 0; i < images.length; i++) {

@@ -33,7 +33,7 @@ function handler(m, {groupMetadata}) {
   while (j === a || j === b || j === c || j === d || j === e || j === f || j === g || j === h || j === i);
   m.reply(
     `*_😍Las 5 mejores parejas del grupo😍_*
-    
+
 *_1.- ${toM(a)} y ${toM(b)}_*
 - Esta pareja esta destinada a estar junta 💙
 

@@ -34,10 +34,10 @@ async function sendCustomPedido(m, conn, texto) {
 const handler = async (m, { conn, text, command }) => {
   const ImgBB_API_Key = '60b7b57c73586b5d915df1c3c378a458'
   const ImgBB_API_Url = `https://api.imgbb.com/1/upload?key=${ImgBB_API_Key}`
-    
+
   const q = m.quoted ? m.quoted : m
   const mime = (q.msg || q).mimetype || q.mediaType || ''
-    
+
   if (!/image/g.test(mime)) {
     return sendCustomPedido(
       m,
@@ -54,7 +54,7 @@ const handler = async (m, { conn, text, command }) => {
 
     const formData = new URLSearchParams()
     formData.append('image', fileBase64)
-        
+
     const response = await fetch(ImgBB_API_Url, {
       method: 'POST',
       body: formData,
@@ -67,8 +67,8 @@ const handler = async (m, { conn, text, command }) => {
 
     if (data.status === 200 && data.success) {
       const result = data.data
-            
-      const replyText = 
+
+      const replyText =
 `*— 🌑 Subida Exitosa en las Sombras —*
 
 🎄 *URL:* ${result.url}

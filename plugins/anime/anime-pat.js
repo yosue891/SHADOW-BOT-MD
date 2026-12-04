@@ -11,14 +11,14 @@ let handler = async (m, { conn, participants, groupMetadata, text, args, usedPre
 
     let str;
     if (hayMencion) {
-        str = `\`${name2}\` *acarició a* \`${name}\`.`; 
+        str = `\`${name2}\` *acarició a* \`${name}\`.`;
     } else if (via === 'quoted') {
         str = `\`${name2}\` *acarició a* \`${name}\`.`;
     } else {
         str = `\`${name2}\` *se acarició a sí mismo.*`.trim();
     }
-    
-    if (m.isGroup) { 
+
+    if (m.isGroup) {
         try {
             await enviarReaccionAnime(conn, m, { reaccion: 'pat', caption: str, mentions: [who] });
         } catch (e) {
