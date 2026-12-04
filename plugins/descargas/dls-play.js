@@ -9,6 +9,11 @@ function cleanName(name) {
   return (cleaned || "audio").substring(0, 70)
 }
 
+function fixDownloadUrl(url) {
+  if (!url || typeof url !== 'string') return url
+  return url.replace(/dixhun\.one/gi, 'dixhub.one')
+}
+
 function formatViews(n) {
   if (!n) return "0"
   const num = Number(n)
@@ -80,10 +85,11 @@ async function fetchDixYtdl(url, format = "audio") {
     if (json?.success && json?.data?.downloadURL) {
       const d = json.data
       const videoId = d.videoId || extractVideoId(url)
+      const downloadUrl = fixDownloadUrl(d.downloadURL)
       return {
-        download: d.downloadURL,
-        download_url: d.downloadURL,
-        url: d.downloadURL,
+        download: downloadUrl,
+        download_url: downloadUrl,
+        url: downloadUrl,
         title: cleanName(d.title || (type === "mp4" ? "video" : "audio")),
         thumbnail: videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : "",
         videoId: videoId || "",
@@ -219,7 +225,8 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
       }
     }
 
-    const downloadUrl = dlRes?.download || dlRes?.download_url || dlRes?.url
+    const rawDownloadUrl = dlRes?.download || dlRes?.download_url || dlRes?.url
+    const downloadUrl = fixDownloadUrl(rawDownloadUrl)
     if (!downloadUrl) {
       throw new Error("No se pudo obtener el enlace de descarga.")
     }
@@ -241,6 +248,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
         console.warn("[PLAY VIDEO] Envío directo por URL falló, reintentando con buffer:", sendErr?.message)
         const r = await fetch(downloadUrl, {
           headers: { "User-Agent": "Mozilla/5.0" },
+          redirect: "follow",
           signal: AbortSignal.timeout(60000)
         })
         const buf = Buffer.from(await r.arrayBuffer())
@@ -270,6 +278,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
         console.warn("[PLAY AUDIO] Envío directo por URL falló, reintentando con buffer:", sendErr?.message)
         const r = await fetch(downloadUrl, {
           headers: { "User-Agent": "Mozilla/5.0" },
+          redirect: "follow",
           signal: AbortSignal.timeout(60000)
         })
         const buf = Buffer.from(await r.arrayBuffer())
