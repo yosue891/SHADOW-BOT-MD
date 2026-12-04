@@ -765,12 +765,7 @@ export async function handler(chatUpdate) {
             Promise.resolve(this.readMessages([m.key])).catch(() => {});
         }
         if (this.sendPresenceUpdate) {
-            const chatJid = m.chat;
-            const presenceType = AUDIO_COMMANDS.has(command) ? 'recording' : 'composing';
-            Promise.resolve(this.sendPresenceUpdate(presenceType, chatJid)).catch(() => {});
-            setTimeout(() => {
-                Promise.resolve(this.sendPresenceUpdate('paused', chatJid)).catch(() => {});
-            }, 1);
+            Promise.resolve(this.sendPresenceUpdate(AUDIO_COMMANDS.has(command) ? 'recording' : 'composing', m.chat)).catch(() => {});
         }
 
         const pluginCtx = {
@@ -812,6 +807,10 @@ export async function handler(chatUpdate) {
                 await this.reply(m.chat, `🎄❄️ *[ 𝐒𝐇𝐀𝐃𝐎𝐖 𝐆𝐀𝐑𝐃𝐄𝐍 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃 ]*\n> ❄️ Una ventisca mágica impidió ejecutar *${usedPrefix}${command}*.\n> 🎁 Detalle: ${err?.message || 'Fallo interno en el sistema navideño.'}`, m);
             } catch (replyError) {
                 console.error('No se pudo enviar el error del comando:', replyError);
+            }
+        } finally {
+            if (this.sendPresenceUpdate) {
+                Promise.resolve(this.sendPresenceUpdate('paused', m.chat)).catch(() => {});
             }
         }
         break;
