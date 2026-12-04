@@ -401,7 +401,19 @@ export async function MichiJadiBot(options) {
     if (args[0] === '') args[0] = undefined
   }
 
-  if (mcode && args[0] === undefined) {
+  const resolvedSessionPath = path.resolve(pathMichiJadiBot)
+  if (options.fromCommand && Array.isArray(global.conns)) {
+    for (let i = global.conns.length - 1; i >= 0; i--) {
+      const existing = global.conns[i]
+      if (existing?._sessionPath === resolvedSessionPath) {
+        try { existing.ev.removeAllListeners() } catch {}
+        try { existing.end?.(new Error('Replaced')); existing.ws?.close() } catch {}
+        global.conns.splice(i, 1)
+      }
+    }
+  }
+
+  if (mcode && options.fromCommand) {
     clearSQLiteSession(pathMichiJadiBot)
     try { fs.rmSync(pathMichiJadiBot, { recursive: true, force: true }) } catch {}
   }
@@ -410,7 +422,7 @@ export async function MichiJadiBot(options) {
   if (!fs.existsSync(pathMichiJadiBot)) fs.mkdirSync(pathMichiJadiBot, { recursive: true })
 
   try {
-    if (args[0] !== undefined) {
+    if (!mcode && args[0] !== undefined) {
       fs.writeFileSync(pathCreds, JSON.stringify(JSON.parse(Buffer.from(args[0], 'base64').toString('utf-8')), null, '\t'))
     }
   } catch {
@@ -454,13 +466,14 @@ export async function MichiJadiBot(options) {
   sock.isPairingRequested = false
   let isInit = true
 
+  let pairingSent = false
   async function sendPairingCode() {
-    if (!mcode || sock.user || txtCode || sock.isPairingRequested) return false
+    if (!mcode || sock.user || state.creds.registered || pairingSent || sock.isPairingRequested) return false
     sock.isPairingRequested = true
-    await delay(3000)
+    pairingSent = true
     try {
       const phoneNumber =
-        (pairingPhoneNumber && normalizePhoneNumber(pairingPhoneNumber).length >= 8 ? pairingPhoneNumber : '') ||
+        (pairingPhoneNumber && normalizePhoneNumber(pairingPhoneNumber).length >= 8 ? normalizePhoneNumber(pairingPhoneNumber) : '') ||
         (await resolveSenderToPhone(m?.sender, m, conn)) ||
         (await resolveSenderToPhone(m?.key?.participant, m, conn)) ||
         (await resolveSenderToPhone(m?.participant, m, conn))
@@ -489,7 +502,8 @@ export async function MichiJadiBot(options) {
     } catch (e) {
       console.error('Error generando pairing code:', e)
       sock.isPairingRequested = false
-      await m.reply('⚠︎ No fue posible generar el código en este momento. Intenta nuevamente.')
+      pairingSent = false
+      await m?.reply?.('⚠︎ No fue posible generar el código en este momento. Intenta nuevamente.')
       return false
     }
   }
@@ -499,7 +513,10 @@ export async function MichiJadiBot(options) {
     const { connection, lastDisconnect, isNewLogin, qr } = update
     if (isNewLogin) sock.isInit = false
 
-    if (await sendPairingCode()) return
+    if (qr && mcode && !state.creds.registered) {
+      await sendPairingCode()
+      return
+    }
 
     if (qr && !mcode) {
       if (!m?.chat) return
@@ -627,7 +644,6 @@ export async function MichiJadiBot(options) {
   }
 
   await creloadHandler(false)
-  if (mcode) setTimeout(() => sendPairingCode().catch(console.error), 1500)
 }
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
