@@ -95,7 +95,7 @@ test('anime: handler sends interactive select menu with Christmas theme, all cha
   assert.equal(capSection.rows.length, 20, 'Deben salir todos los 20 capítulos')
 })
 
-test('anime: handler.before handles info and list without expiration', async () => {
+test('anime: handler.before handles info and list without expiration and prevents duplicates', async () => {
   global.animeSearches = {
     'anime-test': {
       slug: 'anime-test',
@@ -121,17 +121,24 @@ test('anime: handler.before handles info and list without expiration', async () 
     chat: '123@s.whatsapp.net',
     text: 'info_anime-test'
   }
-  await animeHandler.before(mInfo, { conn: fakeConn, usedPrefix: '.' })
+  const resInfo1 = await animeHandler.before(mInfo, { conn: fakeConn, usedPrefix: '.' })
+  assert.equal(resInfo1, true, 'Debe retornar true para consumir el evento')
   assert.equal(sentMessages.length, 1)
   assert.ok(sentMessages[0].content.text.includes('INFORMACIÓN NAVIDEÑA'))
   assert.ok(sentMessages[0].content.text.includes('Anime Navideño de Prueba'))
+
+  // Re-envío duplicado inmediato (bloqueado por action lock)
+  const resInfoDuplicate = await animeHandler.before(mInfo, { conn: fakeConn, usedPrefix: '.' })
+  assert.equal(resInfoDuplicate, true)
+  assert.equal(sentMessages.length, 1, 'No debe enviar un segundo mensaje duplicado')
 
   // List
   const mList = {
     chat: '123@s.whatsapp.net',
     text: 'list_anime-test'
   }
-  await animeHandler.before(mList, { conn: fakeConn, usedPrefix: '.' })
+  const resList = await animeHandler.before(mList, { conn: fakeConn, usedPrefix: '.' })
+  assert.equal(resList, true)
   assert.equal(sentMessages.length, 2)
   assert.ok(sentMessages[1].content.text.includes('LISTA DE CAPÍTULOS NAVIDEÑA'))
   assert.ok(sentMessages[1].content.text.includes('12 capítulos'))

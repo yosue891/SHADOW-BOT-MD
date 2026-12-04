@@ -1,6 +1,6 @@
 // echo por michigelybam -michis proyecto
 // descargas de mega integradas con scraper propio (megajs) + nexray / CloudRAID fallback
-// Edición navideña Shadow Garden con optimización de memoria y envío en documento
+// Edición navideña Shadow Garden con optimización de memoria y envío en documento estilo ytmp4doc
 
 import axios from "axios";
 import * as cheerio from "cheerio";
@@ -29,6 +29,10 @@ const http = axios.create({
     "Accept-Language": "es-ES,es;q=0.9",
   },
 });
+
+function cleanName(name) {
+  return String(name || "Shadow_Anime").replace(/[^\w\s-_.]/gi, "").substring(0, 60);
+}
 
 function cleanDownloadsDir() {
   try {
@@ -1031,6 +1035,7 @@ export async function downloadByName(
         episode,
         language: "SUB",
         buffer,
+        image: anime.cover,
         size: buffer.length,
         filesize: `${(buffer.length / (1024 * 1024)).toFixed(2)} MB`,
         filename: `${anime.slug}-${String(episode).padStart(2, "0")}.mp4`
@@ -1065,6 +1070,7 @@ export async function downloadByName(
         slug: anime.slug,
         episode,
         language: link.language,
+        image: anime.cover,
         ...file,
       };
     } catch (error) {
@@ -1154,6 +1160,15 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
     return m.reply(`🎅 *[NAVIDAD]* Por favor, usa solo el nombre del anime para la búsqueda y selecciona el capítulo en el menú desplegable.\n\nEjemplo: *${usedPrefix}anime ${searchQuery}* ❄️`);
   }
 
+  // Prevenir ejecución duplicada del comando anime (Debounce guard)
+  const cleanQuery = (text || '').trim().toLowerCase();
+  global.animeSearchLocks = global.animeSearchLocks || {};
+  const searchLockKey = `${m.chat}_${m.sender || ''}_${cleanQuery}`;
+  if (global.animeSearchLocks[searchLockKey] && Date.now() - global.animeSearchLocks[searchLockKey] < 6000) {
+    return;
+  }
+  global.animeSearchLocks[searchLockKey] = Date.now();
+
   cleanDownloadsDir();
 
   try {
@@ -1166,7 +1181,7 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
     } catch {}
 
     if (directDescarga) {
-      m.reply(`⏳ *[NAVIDAD]* Buscando y descargando capítulo *${directDescarga.episode}* de *"${directDescarga.query}"*... 🎁`);
+      m.reply(`⏳ *[NAVIDAD]* Buscando y descargando capítulo *${directDescarga.episode}* de *"${directDescarga.query}"* en documento... 🎁`);
       try {
         const dlResult = await downloadByName(text);
         if (dlResult && (dlResult.buffer || (dlResult.file && fs.existsSync(dlResult.file)))) {
@@ -1176,18 +1191,31 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
             `│ ❄️ *Anime:* ${dlResult.anime}`,
             `│ 📺 *Capítulo:* ${dlResult.episode}`,
             `│ 🗣️ *Audio:* ${dlResult.language || 'SUB'}`,
+            `│ 📦 *Tipo:* MP4 DOCUMENTO`,
             `│ 📦 *Tamaño:* ${dlResult.filesize || `${(contentBuf.length / (1024 * 1024)).toFixed(2)} MB`}`,
             `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
             `🎁 _« ¡Que disfrutes tu capítulo en esta mágica Navidad de Sombras! »_ ❄️`
           ].join('\n');
+
+          let mini = null;
+          if (dlResult.image) {
+            try {
+              const tr = await axios.get(dlResult.image, { responseType: 'arraybuffer', timeout: 5000 });
+              if (tr.status === 200) mini = Buffer.from(tr.data);
+            } catch {}
+          }
+
+          const fileTitle = cleanName(`${dlResult.anime}_Ep_${dlResult.episode}`);
 
           try {
             await conn.sendMessage(
               m.chat,
               {
                 document: contentBuf,
-                fileName: dlResult.filename || `${dlResult.slug}-ep${dlResult.episode}.mp4`,
+                fileName: `${fileTitle}.mp4`,
                 mimetype: 'video/mp4',
+                jpegThumbnail: mini,
+                title: `${dlResult.anime} - Ep ${dlResult.episode}`,
                 caption
               },
               { quoted: m }
@@ -1277,7 +1305,7 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
           highlight_label: "🎄",
           rows: chunk.map(ep => ({
             title: `📺 Capítulo ${ep.num}`,
-            description: `Descargar Capítulo ${ep.num} de ${animeTitle}`.slice(0, 60),
+            description: `Descargar en Documento Capítulo ${ep.num} de ${animeTitle}`.slice(0, 60),
             id: `ep_${animeSlug}_${ep.num}`,
             rowId: `ep_${animeSlug}_${ep.num}`
           }))
@@ -1289,7 +1317,7 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
         highlight_label: "🎄",
         rows: [{
           title: "📺 Capítulo 1",
-          description: `Descargar Capítulo 1 de ${animeTitle}`.slice(0, 60),
+          description: `Descargar en Documento Capítulo 1 de ${animeTitle}`.slice(0, 60),
           id: `ep_${animeSlug}_1`,
           rowId: `ep_${animeSlug}_1`
         }]
@@ -1329,7 +1357,7 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       `📝 *Sinopsis Navideña:*`,
       `${anime.description ? anime.description.slice(0, 280) + (anime.description.length > 280 ? '...' : '') : 'Sin descripción disponible.'}`,
       ``,
-      `🎅 *Selecciona un capítulo o temporada en el menú desplegable para disfrutarlo en esta Navidad:* ❄️`
+      `🎅 *Selecciona un capítulo o temporada en el menú desplegable para descargarlo en documento:* ❄️`
     ].join('\n');
 
     let media = null;
@@ -1392,55 +1420,57 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
       contextInfo: { mentionedJid: [m.sender], forwardingScore: 777, isForwarded: true }
     };
 
-    let sentRelay = false;
-    try {
-      await conn.relayMessage(
-        m.chat,
-        { viewOnceMessage: { message: { interactiveMessage: nativeFlowPayload } } },
-        { quoted: m }
-      );
-      sentRelay = true;
-    } catch (eRelay) {
-      console.warn('[anime-relay] Falló relayMessage, usando fallback estándar:', eRelay?.message);
+    // Si relayMessage está disponible, intentar enviar y terminar inmediatamente para evitar duplicados
+    if (typeof conn.relayMessage === 'function') {
+      try {
+        await conn.relayMessage(
+          m.chat,
+          { viewOnceMessage: { message: { interactiveMessage: nativeFlowPayload } } },
+          { quoted: m }
+        );
+        await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
+        return;
+      } catch (eRelay) {
+        console.warn('[anime-relay] Falló relayMessage, usando fallback único:', eRelay?.message);
+      }
     }
 
-    if (!sentRelay) {
-      const displayEpisodes = animeEpisodesList.slice(0, 10);
-      const episodeButtons = displayEpisodes.map(ep => ({
-        buttonId: `ep_${animeSlug}_${ep.num}`,
-        buttonText: { displayText: `📺 Ep ${ep.num}` },
-        type: 1
-      }));
+    // Fallback estándar único solo si relayMessage no fue exitoso
+    const displayEpisodes = animeEpisodesList.slice(0, 10);
+    const episodeButtons = displayEpisodes.map(ep => ({
+      buttonId: `ep_${animeSlug}_${ep.num}`,
+      buttonText: { displayText: `📺 Ep ${ep.num}` },
+      type: 1
+    }));
 
-      const actionButtons = [
-        { buttonId: `info_${animeSlug}`, buttonText: { displayText: 'ℹ️ Más Info' }, type: 1 },
-        { buttonId: `list_${animeSlug}`, buttonText: { displayText: '📋 Lista Completa' }, type: 1 }
-      ];
+    const actionButtons = [
+      { buttonId: `info_${animeSlug}`, buttonText: { displayText: 'ℹ️ Más Info' }, type: 1 },
+      { buttonId: `list_${animeSlug}`, buttonText: { displayText: '📋 Lista Completa' }, type: 1 }
+    ];
 
-      if (anime.image) {
-        try {
-          const thumbRes = await axios.get(anime.image, { responseType: 'arraybuffer', timeout: 10000 });
-          await conn.sendMessage(m.chat, {
-            image: Buffer.from(thumbRes.data),
-            caption: infoNavidena,
-            footer: `❄️ Capítulos 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Especial Navideño 🎄`,
-            buttons: [...episodeButtons, ...actionButtons],
-            headerType: 4
-          }, { quoted: m });
-        } catch {
-          await conn.sendMessage(m.chat, {
-            text: infoNavidena,
-            footer: `❄️ Capítulos 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Especial Navideño 🎄`,
-            buttons: [...episodeButtons, ...actionButtons]
-          }, { quoted: m });
-        }
-      } else {
+    if (anime.image) {
+      try {
+        const thumbRes = await axios.get(anime.image, { responseType: 'arraybuffer', timeout: 10000 });
+        await conn.sendMessage(m.chat, {
+          image: Buffer.from(thumbRes.data),
+          caption: infoNavidena,
+          footer: `❄️ Capítulos 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Especial Navideño 🎄`,
+          buttons: [...episodeButtons, ...actionButtons],
+          headerType: 4
+        }, { quoted: m });
+      } catch {
         await conn.sendMessage(m.chat, {
           text: infoNavidena,
           footer: `❄️ Capítulos 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Especial Navideño 🎄`,
           buttons: [...episodeButtons, ...actionButtons]
         }, { quoted: m });
       }
+    } else {
+      await conn.sendMessage(m.chat, {
+        text: infoNavidena,
+        footer: `❄️ Capítulos 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Especial Navideño 🎄`,
+        buttons: [...episodeButtons, ...actionButtons]
+      }, { quoted: m });
     }
 
     await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
@@ -1468,8 +1498,15 @@ handler.before = async (m, { conn, usedPrefix }) => {
 
   if (!id || typeof id !== 'string') return;
 
+  // Prevenir ejecución duplicada generada por eventos sintéticos de _templateResponse (Action Lock)
+  global.animeActionLocks = global.animeActionLocks || {};
+  const actionLockKey = `${m.chat}_${id.trim()}`;
+  if (global.animeActionLocks[actionLockKey] && Date.now() - global.animeActionLocks[actionLockKey] < 12000) {
+    return true;
+  }
+
   try {
-    // 1. Descarga de capítulo: ep_${slug}_${epNum}
+    // 1. Descarga de capítulo en documento: ep_${slug}_${epNum}
     if (id.startsWith('ep_')) {
       const lastUnderscore = id.lastIndexOf('_');
       if (lastUnderscore <= 3) return;
@@ -1478,6 +1515,7 @@ handler.before = async (m, { conn, usedPrefix }) => {
       const epNum = parseInt(id.substring(lastUnderscore + 1), 10);
       if (!slug || isNaN(epNum)) return;
 
+      global.animeActionLocks[actionLockKey] = Date.now();
       cleanDownloadsDir();
 
       await conn.sendMessage(m.chat, { react: { text: '⏳', key: m.key } }).catch(() => null);
@@ -1493,11 +1531,21 @@ handler.before = async (m, { conn, usedPrefix }) => {
       }
 
       const animeTitle = animeData?.title || slug.replace(/-/g, ' ');
+      const cleanFileName = cleanName(`${animeTitle}_Ep_${epNum}`);
+
+      // Preparar thumbnail jpeg para el documento como ytmp4doc
+      let mini = null;
+      if (animeData?.image) {
+        try {
+          const tr = await axios.get(animeData.image, { responseType: 'arraybuffer', timeout: 5000 });
+          if (tr.status === 200) mini = Buffer.from(tr.data);
+        } catch {}
+      }
 
       await conn.sendMessage(
         m.chat,
         {
-          text: `⏳ *[NAVIDAD]* Obteniendo Capítulo *${epNum}* de *${animeTitle}* a máxima velocidad... ❄️\n> Por favor espera unos momentos mientras descargamos tu regalo navideño 🎁`
+          text: `⏳ *[NAVIDAD]* Obteniendo Capítulo *${epNum}* de *${animeTitle}* en documento... ❄️\n> Por favor espera unos momentos mientras descargamos tu regalo navideño 🎁`
         },
         { quoted: m }
       );
@@ -1522,6 +1570,7 @@ handler.before = async (m, { conn, usedPrefix }) => {
               `╭───┈ 🎄 *\`SHADOW ANIME • NAVIDEÑO\`* 🎅`,
               `│ ❄️ *Anime:* ${animeTitle}`,
               `│ 📺 *Capítulo:* ${epNum}`,
+              `│ 📦 *Tipo:* MP4 DOCUMENTO`,
               `│ ⚡ *Servidor:* Directo Ultra Rápido`,
               `│ 📦 *Tamaño:* ${(buf.length / (1024 * 1024)).toFixed(2)} MB`,
               `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
@@ -1532,22 +1581,24 @@ handler.before = async (m, { conn, usedPrefix }) => {
               m.chat,
               {
                 document: buf,
-                fileName: `${slug}-ep${epNum}.mp4`,
+                fileName: `${cleanFileName}.mp4`,
                 mimetype: 'video/mp4',
+                jpegThumbnail: mini,
+                title: `${animeTitle} - Ep ${epNum}`,
                 caption
               },
               { quoted: m }
             );
             await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
             mediaSent = true;
-            return;
+            return true;
           }
         } catch (errDirect) {
           console.warn('[anime-ep] Falló descarga directa ultra rápida, probando alternativas:', errDirect?.message);
         }
       }
 
-      // MÉTODO 2: Descarga MEGA en Buffer de memoria (Evita ENOSPC de disco)
+      // MÉTODO 2: Descarga MEGA en Buffer de memoria o archivo (Evita ENOSPC de disco)
       const megaLinks = downloads.filter(d => d.server === "Mega" && MEGA_RE.test(d.url));
       if (!mediaSent && megaLinks.length > 0) {
         megaLinks.sort((a, b) => (a.language === "SUB" ? 0 : 1) - (b.language === "SUB" ? 0 : 1));
@@ -1564,6 +1615,7 @@ handler.before = async (m, { conn, usedPrefix }) => {
                 `│ ❄️ *Anime:* ${animeTitle}`,
                 `│ 📺 *Capítulo:* ${epNum}`,
                 `│ 🗣️ *Audio:* ${megaResult.language || 'SUB'}`,
+                `│ 📦 *Tipo:* MP4 DOCUMENTO`,
                 `│ 📦 *Tamaño:* ${megaResult.filesize || `${(contentBuf.length / (1024 * 1024)).toFixed(2)} MB`}`,
                 `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
                 `🎁 _« ¡Que disfrutes tu regalo en esta Navidad de Sombras! »_ ❄️`
@@ -1573,15 +1625,17 @@ handler.before = async (m, { conn, usedPrefix }) => {
                 m.chat,
                 {
                   document: contentBuf,
-                  fileName: megaResult.filename || `${slug}-ep${epNum}.mp4`,
+                  fileName: `${cleanFileName}.mp4`,
                   mimetype: 'video/mp4',
+                  jpegThumbnail: mini,
+                  title: `${animeTitle} - Ep ${epNum}`,
                   caption
                 },
                 { quoted: m }
               );
               await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
               mediaSent = true;
-              return;
+              return true;
             }
           } catch (megaErr) {
             console.warn('[anime-ep] Error con link MEGA:', megaErr?.message);
@@ -1608,15 +1662,18 @@ handler.before = async (m, { conn, usedPrefix }) => {
 
         await conn.sendMessage(m.chat, { text: msg }, { quoted: m });
         await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
-        return;
+        return true;
       }
 
-      return m.reply('❄️ No se encontraron fuentes ni enlaces de descarga para este capítulo en esta Navidad.');
+      m.reply('❄️ No se encontraron fuentes ni enlaces de descarga para este capítulo en esta Navidad.');
+      return true;
     }
 
     // 2. Información detallada: info_${slug}
     if (id.startsWith('info_')) {
       const slug = id.replace('info_', '');
+      global.animeActionLocks[actionLockKey] = Date.now();
+
       global.animeSearches = global.animeSearches || {};
       let animeData = global.animeSearches[slug];
 
@@ -1628,7 +1685,8 @@ handler.before = async (m, { conn, usedPrefix }) => {
       }
 
       if (!animeData) {
-        return m.reply('❌ No se pudo cargar la información del anime.');
+        m.reply('❌ No se pudo cargar la información del anime.');
+        return true;
       }
 
       const detailedInfo = [
@@ -1649,11 +1707,14 @@ handler.before = async (m, { conn, usedPrefix }) => {
       ].join('\n');
 
       await conn.sendMessage(m.chat, { text: detailedInfo }, { quoted: m });
+      return true;
     }
 
     // 3. Lista completa de capítulos: list_${slug}
     if (id.startsWith('list_')) {
       const slug = id.replace('list_', '');
+      global.animeActionLocks[actionLockKey] = Date.now();
+
       global.animeSearches = global.animeSearches || {};
       let animeData = global.animeSearches[slug];
 
@@ -1677,21 +1738,22 @@ handler.before = async (m, { conn, usedPrefix }) => {
         episodeList += `🎁 *Capítulos ${chunk[0]} - ${chunk[chunk.length - 1]}:* ${chunk.map(n => `[Ep ${n}]`).join(' ')}\n`;
       }
 
-      episodeList += `\n💡 _Selecciona cualquier capítulo en el menú interactivo para descargarlo._ ❄️`;
+      episodeList += `\n💡 _Selecciona cualquier capítulo en el menú interactivo para descargarlo en documento._ ❄️`;
 
       await conn.sendMessage(m.chat, { text: episodeList }, { quoted: m });
+      return true;
     }
 
   } catch (e) {
     cleanDownloadsDir();
     console.error('[anime-buttons] Error:', e);
 
-    // Si ocurre un error de espacio en disco (ENOSPC), responder amigablemente sin romper
     if (e.code === 'ENOSPC' || e.message?.includes('ENOSPC')) {
       m.reply('❄️ *[AVISO NAVIDEÑO]* El servidor no tiene suficiente espacio libre en disco para procesar este archivo temporalmente.\n> Se ha liberado la memoria caché. Por favor intenta descargar de nuevo o usa los enlaces directos.');
     } else {
       m.reply('💥 ❄️ Error al procesar tu selección en esta Navidad: ' + (e.message || e));
     }
+    return true;
   }
 };
 
