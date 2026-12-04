@@ -951,7 +951,8 @@ number = number.replace('+521', '+52')
 } else if (number.startsWith('+52') && number[4] === '1') {
 number = number.replace('+52 1', '+52')
 }
-return parsePhoneNumber(number).valid
+const parsed = parsePhoneNumber(number)
+return Boolean(parsed?.isValid?.() ?? parsed?.valid ?? parsed?.isPossible?.())
 } catch {
 return false
 }}
