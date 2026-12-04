@@ -1115,29 +1115,16 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
           ].join('\n');
 
           try {
-            if (stats.size <= 100 * 1024 * 1024) {
-              await conn.sendMessage(
-                m.chat,
-                {
-                  video: fs.readFileSync(dlResult.file),
-                  fileName: dlResult.filename || `${dlResult.slug}-ep${dlResult.episode}.mp4`,
-                  mimetype: 'video/mp4',
-                  caption
-                },
-                { quoted: m }
-              );
-            } else {
-              await conn.sendMessage(
-                m.chat,
-                {
-                  document: fs.readFileSync(dlResult.file),
-                  fileName: dlResult.filename || `${dlResult.slug}-ep${dlResult.episode}.mp4`,
-                  mimetype: 'video/mp4',
-                  caption
-                },
-                { quoted: m }
-              );
-            }
+            await conn.sendMessage(
+              m.chat,
+              {
+                document: fs.readFileSync(dlResult.file),
+                fileName: dlResult.filename || `${dlResult.slug}-ep${dlResult.episode}.mp4`,
+                mimetype: 'video/mp4',
+                caption
+              },
+              { quoted: m }
+            );
             await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
           } finally {
             if (fs.existsSync(dlResult.file)) {
@@ -1460,7 +1447,7 @@ handler.before = async (m, { conn, usedPrefix }) => {
           await conn.sendMessage(
             m.chat,
             {
-              video: { url: directSource.url },
+              document: { url: directSource.url },
               fileName: `${animeTitle} - Ep ${epNum}.mp4`,
               mimetype: 'video/mp4',
               caption: `🎄 *ANIME NAVIDEÑO • SHADOW GARDEN* 🎅\n\n🎬 *${animeTitle}*\n📺 *Capítulo:* ${epNum}\n❄️ *¡Feliz Navidad y que disfrutes el episodio!* 🎁`
@@ -1470,7 +1457,7 @@ handler.before = async (m, { conn, usedPrefix }) => {
           await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
           return;
         } catch (directErr) {
-          console.warn('[anime-ep] Error enviando video directo, probando alternativas:', directErr?.message);
+          console.warn('[anime-ep] Error enviando documento directo, probando alternativas:', directErr?.message);
         }
       }
 
@@ -1503,29 +1490,16 @@ handler.before = async (m, { conn, usedPrefix }) => {
               `🎁 _« ¡Que disfrutes tu regalo en esta Navidad de Sombras! »_ ❄️`
             ].join('\n');
 
-            if (stats.size <= 100 * 1024 * 1024) {
-              await conn.sendMessage(
-                m.chat,
-                {
-                  video: fs.readFileSync(downloadedFile.file),
-                  fileName: downloadedFile.filename || `${slug}-ep${epNum}.mp4`,
-                  mimetype: 'video/mp4',
-                  caption
-                },
-                { quoted: m }
-              );
-            } else {
-              await conn.sendMessage(
-                m.chat,
-                {
-                  document: fs.readFileSync(downloadedFile.file),
-                  fileName: downloadedFile.filename || `${slug}-ep${epNum}.mp4`,
-                  mimetype: 'video/mp4',
-                  caption
-                },
-                { quoted: m }
-              );
-            }
+            await conn.sendMessage(
+              m.chat,
+              {
+                document: fs.readFileSync(downloadedFile.file),
+                fileName: downloadedFile.filename || `${slug}-ep${epNum}.mp4`,
+                mimetype: 'video/mp4',
+                caption
+              },
+              { quoted: m }
+            );
             await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
             return;
           } finally {
