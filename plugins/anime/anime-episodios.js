@@ -1,5 +1,6 @@
 // echo por michigelybam -michis proyecto
 // descargas de mega integradas con scraper propio (megajs) + nexray / CloudRAID fallback
+// Edición navideña Shadow Garden
 
 import axios from "axios";
 import * as cheerio from "cheerio";
@@ -9,6 +10,7 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { spawn } from "node:child_process";
 import { File as MegaFile } from "megajs";
+import { prepareWAMessageMedia } from "@whiskeysockets/baileys";
 
 const BASE = "https://animeav1.com";
 const NEXRAY = "https://api.nexray.eu.cc/downloader/mega";
@@ -134,18 +136,75 @@ export async function searchAnime(query, { maxPages = 8 } = {}) {
   const q = clean(query).toLowerCase();
   if (!q) throw new Error("Escribe qué anime buscar");
 
-  const tokens = q.split(" ").filter(Boolean);
-  const matches = item =>
-    tokens.every(t => item.title.toLowerCase().includes(t));
+  const tokens = q.split(" ").filter(w => w.length > 1);
+  const stopWords = new Set(["the", "de", "la", "el", "los", "las", "un", "una", "in", "on", "at", "to", "for", "of", "and", "y", "no"]);
+  const keyTokens = tokens.filter(t => !stopWords.has(t));
+  const searchTokens = keyTokens.length > 0 ? keyTokens : tokens;
 
+  // 1. Probar si el texto ingresado es un slug directo
+  const potentialSlug = q.replace(/[^a-z0-9-]/g, "");
+  if (potentialSlug && potentialSlug.length > 3 && !potentialSlug.includes(" ")) {
+    try {
+      const directInfo = await getAnimeInfo(potentialSlug);
+      if (directInfo && directInfo.title) {
+        return [{
+          slug: directInfo.slug,
+          title: directInfo.title,
+          type: directInfo.type || 'Anime',
+          cover: directInfo.poster || directInfo.backdrop,
+          synopsis: directInfo.synopsis || '',
+          url: directInfo.url,
+          seasons: directInfo.seasons || [],
+          episodes: directInfo.episodes || []
+        }];
+      }
+    } catch {}
+  }
+
+  // 2. Búsqueda en catálogo directo de AnimeAV1
   try {
     const $ = await loadPage(
       `/catalogo?search=${encodeURIComponent(query)}`
     );
 
-    const found = parseAnimeCards($).filter(matches);
-    if (found.length) return found;
-  } catch {}
+    const cards = parseAnimeCards($);
+    if (cards.length) {
+      const wantsSeason2 = /2|segunda|second/i.test(q);
+
+      cards.forEach((c, index) => {
+        let score = 100 - index;
+        const titleLow = c.title.toLowerCase();
+        const slugLow = c.slug.toLowerCase();
+        const synLow = (c.synopsis || "").toLowerCase();
+
+        searchTokens.forEach(t => {
+          if (titleLow.includes(t)) score += 50;
+          if (slugLow.includes(t)) score += 40;
+          if (synLow.includes(t)) score += 20;
+        });
+
+        // Si no se solicitó temporada 2, priorizar temporada 1 / serie principal
+        const isS2 = /2nd|season\s*2|temporada\s*2/i.test(titleLow) || /2nd/i.test(slugLow);
+        if (!wantsSeason2 && isS2) score -= 15;
+        if (wantsSeason2 && isS2) score += 30;
+
+        c._score = score;
+      });
+
+      cards.sort((a, b) => b._score - a._score);
+      return cards;
+    }
+  } catch (err) {
+    console.warn('[searchAnime] Error en búsqueda directa:', err?.message);
+  }
+
+  // Fallback si la búsqueda directa no trajo nada: paginar el catálogo
+  const matches = item =>
+    searchTokens.every(t =>
+      (item.title && item.title.toLowerCase().includes(t)) ||
+      (item.slug && item.slug.toLowerCase().includes(t)) ||
+      (item.synopsis && item.synopsis.toLowerCase().includes(t))
+    );
 
   const all = [];
 
@@ -214,7 +273,7 @@ export async function getLatestEpisodes() {
   return episodes;
 }
 
-// INFORMACIÓN
+// INFORMACIÓN COMPLETA Y TEMPORADAS
 
 export async function getAnimeInfo(slugOrUrl) {
   const parsed = slugFromHref(slugOrUrl) || {
@@ -274,6 +333,25 @@ export async function getAnimeInfo(slugOrUrl) {
 
   episodes.sort((a, b) => a.number - b.number);
 
+  // Extraer temporadas y animes relacionados
+  const seasons = [];
+  const seenSeasons = new Set([slug]);
+  $("a[href*='/media/']").each((_, a) => {
+    const parsedRel = slugFromHref($(a).attr("href"));
+    if (parsedRel && parsedRel.slug && parsedRel.episode === null && !seenSeasons.has(parsedRel.slug)) {
+      seenSeasons.add(parsedRel.slug);
+      let sTitle = clean($(a).text()).replace(/^Ver\s+/i, "");
+      if (!sTitle || sTitle === "Ver ahora" || sTitle.length < 2) {
+        sTitle = clean($(a).attr("title")) || clean(findCard($, a, "h3, h2").find("h3, h2").text()) || parsedRel.slug;
+      }
+      seasons.push({
+        slug: parsedRel.slug,
+        title: sTitle,
+        url: `${BASE}/media/${parsedRel.slug}`
+      });
+    }
+  });
+
   return {
     slug,
     title,
@@ -288,6 +366,7 @@ export async function getAnimeInfo(slugOrUrl) {
     backdrop: abs(backdrop),
     url: `${BASE}/media/${slug}`,
     episodes,
+    seasons,
   };
 }
 
@@ -996,36 +1075,44 @@ export async function downloadEpisode(
   }
 }
 
-// HANDLER PRINCIPAL (Estructura original conservada)
+// HANDLER PRINCIPAL (Menú Interactivo Navideño tipo menú principal)
 
-const handler = async (m, { conn, text, args }) => {
+const handler = async (m, { conn, text, args, usedPrefix }) => {
   if (!text) {
-    await conn.sendMessage(m.chat, { react: { text: '⚠️', key: m.key } });
-    return m.reply('《✧》 Ingresa el nombre del anime que deseas buscar.');
+    await conn.sendMessage(m.chat, { react: { text: '⚠️', key: m.key } }).catch(() => null);
+    return m.reply('🎄 *[NAVIDAD]* Por favor, ingresa el nombre de un anime para buscarlo.\n> Ejemplo: *' + usedPrefix + 'anime The Eminence in Shadow* ❄️');
   }
 
   if (text.includes('ep:')) {
     const searchQuery = text.replace(/ep:\d+/g, '').trim();
-    await conn.sendMessage(m.chat, { react: { text: '🔄', key: m.key } });
-    return m.reply(`Por favor, usa solo el nombre del anime para la búsqueda, y luego selecciona el episodio con los botones.\n\nEjemplo: *.anime ${searchQuery}*`);
+    await conn.sendMessage(m.chat, { react: { text: '🔄', key: m.key } }).catch(() => null);
+    return m.reply(`🎅 *[NAVIDAD]* Por favor, usa solo el nombre del anime para la búsqueda y selecciona el capítulo en el menú desplegable.\n\nEjemplo: *${usedPrefix}anime ${searchQuery}* ❄️`);
   }
 
   try {
-    await conn.sendMessage(m.chat, { react: { text: '🔎', key: m.key } });
+    await conn.sendMessage(m.chat, { react: { text: '❄️', key: m.key } }).catch(() => null);
 
-    // Si el usuario especificó directamente anime y episodio (ej: .anime frieren 1)
+    // ¿El usuario especificó directamente anime y episodio? (ej: .anime frieren 1)
     let directDescarga = null;
     try {
       directDescarga = parseDescarga(text);
     } catch {}
 
     if (directDescarga) {
-      m.reply(`⏳ Buscando y descargando episodio ${directDescarga.episode} de "${directDescarga.query}"...`);
+      m.reply(`⏳ *[NAVIDAD]* Buscando y descargando capítulo *${directDescarga.episode}* de *"${directDescarga.query}"*... 🎁`);
       try {
         const dlResult = await downloadByName(text);
         if (dlResult && dlResult.file && fs.existsSync(dlResult.file)) {
           const stats = fs.statSync(dlResult.file);
-          const caption = `🎬 *${dlResult.anime}*\n📺 Episodio ${dlResult.episode}\n🗣️ Idioma: ${dlResult.language || 'N/A'}\n📦 Tamaño: ${dlResult.filesize || `${(stats.size / (1024 * 1024)).toFixed(2)} MB`}`;
+          const caption = [
+            `╭───┈ 🎄 *\`SHADOW ANIME • NAVIDEÑO\`* 🎅`,
+            `│ ❄️ *Anime:* ${dlResult.anime}`,
+            `│ 📺 *Capítulo:* ${dlResult.episode}`,
+            `│ 🗣️ *Audio:* ${dlResult.language || 'SUB'}`,
+            `│ 📦 *Tamaño:* ${dlResult.filesize || `${(stats.size / (1024 * 1024)).toFixed(2)} MB`}`,
+            `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
+            `🎁 _« ¡Que disfrutes tu capítulo en esta mágica Navidad de Sombras! »_ ❄️`
+          ].join('\n');
 
           try {
             if (stats.size <= 100 * 1024 * 1024) {
@@ -1051,7 +1138,7 @@ const handler = async (m, { conn, text, args }) => {
                 { quoted: m }
               );
             }
-            await conn.sendMessage(m.chat, { react: { text: '✅', key: m.key } });
+            await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
           } finally {
             if (fs.existsSync(dlResult.file)) {
               try { fs.unlinkSync(dlResult.file); } catch {}
@@ -1064,29 +1151,37 @@ const handler = async (m, { conn, text, args }) => {
       }
     }
 
-    // Búsqueda en catálogo
+    // Búsqueda inteligente en catálogo
     const searchResults = await searchAnime(text);
     if (!searchResults || !searchResults.length) {
-      await conn.sendMessage(m.chat, { react: { text: '❌', key: m.key } });
-      return m.reply('❏ No se encontró el anime.');
+      await conn.sendMessage(m.chat, { react: { text: '❌', key: m.key } }).catch(() => null);
+      return m.reply('❏ ❄️ No se encontró ningún anime con ese nombre en esta Navidad.\n> Prueba buscando por otro título o palabras clave.');
     }
 
     const firstResult = searchResults[0];
     let fullInfo = null;
     try {
       fullInfo = await getAnimeInfo(firstResult.slug);
-    } catch {}
+    } catch {
+      fullInfo = firstResult;
+    }
+
+    const animeSlug = firstResult.slug;
+    const animeTitle = fullInfo?.title || firstResult.title;
+    const animeEpisodesList = (fullInfo?.episodes || []).map(ep => ({ num: ep.number, url: ep.url }));
+    const animeSeasons = fullInfo?.seasons || [];
 
     const anime = {
       status: true,
-      url: firstResult.url,
-      slug: firstResult.slug,
-      title: fullInfo?.title || firstResult.title,
-      type: fullInfo?.type || firstResult.type || 'Anime',
-      image: fullInfo?.poster || firstResult.cover,
-      description: fullInfo?.synopsis || firstResult.synopsis || null,
-      episodios: fullInfo?.episodes?.length || 0,
-      episodesList: (fullInfo?.episodes || []).map(ep => ({ num: ep.number, url: ep.url })),
+      url: `${BASE}/media/${animeSlug}`,
+      slug: animeSlug,
+      title: animeTitle,
+      type: fullInfo?.type || firstResult.type || 'TV Anime',
+      image: fullInfo?.poster || fullInfo?.backdrop || firstResult.cover,
+      description: fullInfo?.synopsis || firstResult.synopsis || 'Sin descripción disponible.',
+      episodios: animeEpisodesList.length,
+      episodesList: animeEpisodesList,
+      seasons: animeSeasons,
       searchQuery: text,
       year: fullInfo?.year || null,
       season: fullInfo?.season || null,
@@ -1094,119 +1189,271 @@ const handler = async (m, { conn, text, args }) => {
       genres: fullInfo?.genres || [],
     };
 
-    const searchId = Date.now().toString();
+    // Guardar en caché permanente indexado por slug (sin tiempo de expiración)
     global.animeSearches = global.animeSearches || {};
+    global.animeSearches[animeSlug] = anime;
 
-    global.animeSearches[searchId] = {
-      ...anime,
-      timestamp: Date.now()
-    };
+    // Construir secciones del menú interactivo tipo Menú Principal
+    const sections = [];
 
-    Object.keys(global.animeSearches || {}).forEach(id => {
-      if (Date.now() - (global.animeSearches[id]?.timestamp || 0) > 10 * 60 * 1000) {
-        delete global.animeSearches[id];
+    // 1. Sección de Temporadas / Relacionados (si existen)
+    if (animeSeasons.length > 0) {
+      sections.push({
+        title: "🎄 TEMPORADAS DISPONIBLES 🎅",
+        highlight_label: "❄️",
+        rows: animeSeasons.map(s => ({
+          title: `❄️ ${s.title}`.slice(0, 24),
+          description: `Ver temporada: ${s.title}`.slice(0, 60),
+          id: `${usedPrefix}anime ${s.slug}`,
+          rowId: `${usedPrefix}anime ${s.slug}`
+        }))
+      });
+    }
+
+    // 2. Sección de TODOS los capítulos disponibles (divididos en bloques si son muchos)
+    if (animeEpisodesList.length > 0) {
+      const CHUNK_SIZE = 25;
+      for (let i = 0; i < animeEpisodesList.length; i += CHUNK_SIZE) {
+        const chunk = animeEpisodesList.slice(i, i + CHUNK_SIZE);
+        const startNum = chunk[0].num;
+        const endNum = chunk[chunk.length - 1].num;
+
+        sections.push({
+          title: `🎁 CAPÍTULOS (${startNum} - ${endNum}) ⛄`,
+          highlight_label: "🎄",
+          rows: chunk.map(ep => ({
+            title: `📺 Capítulo ${ep.num}`,
+            description: `Descargar Capítulo ${ep.num} de ${animeTitle}`.slice(0, 60),
+            id: `ep_${animeSlug}_${ep.num}`,
+            rowId: `ep_${animeSlug}_${ep.num}`
+          }))
+        });
       }
+    } else {
+      sections.push({
+        title: "🎁 CAPÍTULO 1 ⛄",
+        highlight_label: "🎄",
+        rows: [{
+          title: "📺 Capítulo 1",
+          description: `Descargar Capítulo 1 de ${animeTitle}`.slice(0, 60),
+          id: `ep_${animeSlug}_1`,
+          rowId: `ep_${animeSlug}_1`
+        }]
+      });
+    }
+
+    // 3. Sección de Opciones y Detalles
+    sections.push({
+      title: "🌟 OPCIONES Y DETALLES 🔔",
+      highlight_label: "🎅",
+      rows: [
+        {
+          title: "ℹ️ Más Información",
+          description: `Sinopsis y detalles de ${animeTitle}`.slice(0, 60),
+          id: `info_${animeSlug}`,
+          rowId: `info_${animeSlug}`
+        },
+        {
+          title: "📋 Lista de Capítulos",
+          description: `Ver lista completa de los ${anime.episodios} capítulos`.slice(0, 60),
+          id: `list_${animeSlug}`,
+          rowId: `list_${animeSlug}`
+        }
+      ]
     });
 
-    const displayEpisodes = anime.episodesList.slice(0, 10);
+    const infoNavidena = [
+      `╭───┈ 🎄 *\`SHADOW ANIME • NAVIDEÑO\`* 🎅`,
+      `│ ❄️ *Título:* ${anime.title}`,
+      `│ 🎁 *Tipo:* ${anime.type}`,
+      `│ ⛄ *Capítulos:* ${anime.episodios} episodios`,
+      `│ 🦌 *Estado:* ${anime.statusStr || 'Emisión/Finalizado'}`,
+      `│ 🔔 *Temporada:* ${anime.season || 'Especial Navideño'}`,
+      `│ 🌟 *Géneros:* ${anime.genres.slice(0, 4).join(', ') || 'Anime'}`,
+      `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
+      ``,
+      `📝 *Sinopsis Navideña:*`,
+      `${anime.description ? anime.description.slice(0, 280) + (anime.description.length > 280 ? '...' : '') : 'Sin descripción disponible.'}`,
+      ``,
+      `🎅 *Selecciona un capítulo o temporada en el menú desplegable para disfrutarlo en esta Navidad:* ❄️`
+    ].join('\n');
 
-    const episodeButtons = displayEpisodes.map(ep => ({
-      buttonId: `ep_${searchId}_${ep.num}`, 
-      buttonText: { displayText: `📺 Ep ${ep.num}` },
-      type: 1
-    }));
-
-    const actionButtons = [
-      { buttonId: `info_${searchId}`, buttonText: { displayText: 'ℹ️ Más Info' }, type: 1 },
-      { buttonId: `list_${searchId}`, buttonText: { displayText: '📋 Lista Completa' }, type: 1 }
-    ];
-
-    const info = `
-🎬 *${anime.title}*
-
-📁 *Tipo:* ${anime.type}
-📊 *Episodios Totales:* ${anime.episodios}
-📝 *Descripción:* ${anime.description ? anime.description.slice(0, 100) + (anime.description.length > 100 ? '...' : '') : 'Sin descripción'}
-
-🎯 *Selecciona un episodio para descargar:*
-`.trim();
-
+    // Preparar imagen para cabecera interactiva
+    let media = null;
     if (anime.image) {
       try {
         const thumbRes = await axios.get(anime.image, { responseType: 'arraybuffer', timeout: 10000 });
-        if (thumbRes.status === 200) {
-          const thumb = Buffer.from(thumbRes.data);
+        if (thumbRes.status === 200 && typeof prepareWAMessageMedia === 'function') {
+          media = await prepareWAMessageMedia(
+            { image: Buffer.from(thumbRes.data) },
+            { upload: conn.waUploadToServer }
+          );
+        }
+      } catch (errMedia) {
+        console.warn('[anime-media] No se pudo preparar imagen interactiva:', errMedia?.message);
+        media = null;
+      }
+    }
+
+    const nativeFlowPayload = {
+      body: { text: `🎄 *${anime.title}* 🎅` },
+      footer: { text: infoNavidena },
+      header: media ? {
+        title: `❄️ ANIME NAVIDEÑO ⛄`,
+        subtitle: `🎬 ${anime.title} • 🎁 ${anime.episodios} Capítulos`,
+        hasMediaAttachment: true,
+        imageMessage: media.imageMessage
+      } : undefined,
+      nativeFlowMessage: {
+        buttons: [
+          {
+            name: "single_select",
+            buttonParamsJson: JSON.stringify({
+              title: "🍿 Seleccionar Capítulo / Temporada",
+              sections
+            })
+          },
+          {
+            name: "quick_reply",
+            buttonParamsJson: JSON.stringify({
+              display_text: "ℹ️ Info Anime",
+              id: `info_${animeSlug}`
+            })
+          },
+          {
+            name: "quick_reply",
+            buttonParamsJson: JSON.stringify({
+              display_text: "📋 Lista Capítulos",
+              id: `list_${animeSlug}`
+            })
+          }
+        ],
+        messageParamsJson: JSON.stringify({
+          bottom_sheet: {
+            list_title: `❄️ ${anime.title}`,
+            button_title: "🎁 Menú de Capítulos",
+            in_thread_buttons_limit: 2,
+            divider_indices: [1, 2, 3, 999]
+          }
+        })
+      },
+      contextInfo: { mentionedJid: [m.sender], forwardingScore: 777, isForwarded: true }
+    };
+
+    // Intentar enviar mediante relayMessage (menú interactivo select igual al menú principal)
+    let sentRelay = false;
+    try {
+      await conn.relayMessage(
+        m.chat,
+        { viewOnceMessage: { message: { interactiveMessage: nativeFlowPayload } } },
+        { quoted: m }
+      );
+      sentRelay = true;
+    } catch (eRelay) {
+      console.warn('[anime-relay] Falló relayMessage, usando fallback estándar:', eRelay?.message);
+    }
+
+    // Fallback estándar si relayMessage no fue soportado
+    if (!sentRelay) {
+      const displayEpisodes = animeEpisodesList.slice(0, 10);
+      const episodeButtons = displayEpisodes.map(ep => ({
+        buttonId: `ep_${animeSlug}_${ep.num}`,
+        buttonText: { displayText: `📺 Ep ${ep.num}` },
+        type: 1
+      }));
+
+      const actionButtons = [
+        { buttonId: `info_${animeSlug}`, buttonText: { displayText: 'ℹ️ Más Info' }, type: 1 },
+        { buttonId: `list_${animeSlug}`, buttonText: { displayText: '📋 Lista Completa' }, type: 1 }
+      ];
+
+      if (anime.image) {
+        try {
+          const thumbRes = await axios.get(anime.image, { responseType: 'arraybuffer', timeout: 10000 });
           await conn.sendMessage(m.chat, {
-            image: thumb,
-            caption: info,
-            footer: `Episodios 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Expira en 10 min`,
+            image: Buffer.from(thumbRes.data),
+            caption: infoNavidena,
+            footer: `❄️ Capítulos 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Especial Navideño 🎄`,
             buttons: [...episodeButtons, ...actionButtons],
             headerType: 4
           }, { quoted: m });
-        } else {
+        } catch {
           await conn.sendMessage(m.chat, {
-            text: info,
-            footer: `Episodios 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Expira en 10 min`,
-            buttons: [...episodeButtons, ...actionButtons],
+            text: infoNavidena,
+            footer: `❄️ Capítulos 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Especial Navideño 🎄`,
+            buttons: [...episodeButtons, ...actionButtons]
           }, { quoted: m });
         }
-      } catch {
+      } else {
         await conn.sendMessage(m.chat, {
-          text: info,
-          footer: `Episodios 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Expira en 10 min`,
-          buttons: [...episodeButtons, ...actionButtons],
+          text: infoNavidena,
+          footer: `❄️ Capítulos 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Especial Navideño 🎄`,
+          buttons: [...episodeButtons, ...actionButtons]
         }, { quoted: m });
       }
-    } else {
-      await conn.sendMessage(m.chat, {
-        text: info,
-        footer: `Episodios 1-${Math.min(10, anime.episodios)} de ${anime.episodios} | Expira en 10 min`,
-        buttons: [...episodeButtons, ...actionButtons],
-      }, { quoted: m });
     }
 
-    await conn.sendMessage(m.chat, { react: { text: '✅', key: m.key } });
+    await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
 
   } catch (e) {
     console.error('[anime-search] Error:', e);
-    await conn.sendMessage(m.chat, { react: { text: '💥', key: m.key } });
-    m.reply('💥 Error al buscar el anime. Intenta de nuevo.');
+    await conn.sendMessage(m.chat, { react: { text: '💥', key: m.key } }).catch(() => null);
+    m.reply('💥 ❄️ Error al buscar el anime en esta Navidad. Intenta nuevamente.');
   }
 };
 
-handler.before = async (m, { conn }) => {
+handler.before = async (m, { conn, usedPrefix }) => {
   let id = m.message?.buttonsResponseMessage?.selectedButtonId ||
            m.message?.templateButtonReplyMessage?.selectedId ||
+           m.message?.listResponseMessage?.singleSelectReply?.selectedRowId ||
+           m.message?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson ||
            m.text || '';
 
   if (typeof id === 'string' && id.startsWith('{')) {
     try {
       const parsed = JSON.parse(id);
-      id = parsed.id || parsed.selectedId || id;
+      id = parsed.id || parsed.selectedId || parsed.selectedRowId || parsed.selected_row_id || id;
     } catch {}
   }
 
   if (!id || typeof id !== 'string') return;
 
   try {
+    // 1. Descarga de capítulo: ep_${slug}_${epNum}
     if (id.startsWith('ep_')) {
-      const parts = id.split('_');
-      if (parts.length < 3) return;
+      const lastUnderscore = id.lastIndexOf('_');
+      if (lastUnderscore <= 3) return;
 
-      const searchId = parts[1];
-      const epNum = parseInt(parts[2]);
+      const slug = id.substring(3, lastUnderscore);
+      const epNum = parseInt(id.substring(lastUnderscore + 1), 10);
+      if (!slug || isNaN(epNum)) return;
 
-      const animeData = global.animeSearches?.[searchId];
+      await conn.sendMessage(m.chat, { react: { text: '⏳', key: m.key } }).catch(() => null);
+
+      global.animeSearches = global.animeSearches || {};
+      let animeData = global.animeSearches[slug];
+
+      // Sin tiempo de expiración: si no está en memoria, se recupera al vuelo
       if (!animeData) {
-        return m.reply('⚠️ La búsqueda ha expirado. Busca el anime de nuevo.');
+        try {
+          animeData = await getAnimeInfo(slug);
+          global.animeSearches[slug] = animeData;
+        } catch {}
       }
 
-      await conn.sendMessage(m.chat, { react: { text: '⏳', key: m.key } });
-      m.reply(`⏳ Obteniendo episodio ${epNum} de ${animeData.title}...`);
+      const animeTitle = animeData?.title || slug.replace(/-/g, ' ');
 
-      const { sources, downloads } = await getEpisodeSources(animeData.slug, epNum);
+      await conn.sendMessage(
+        m.chat,
+        {
+          text: `⏳ *[NAVIDAD]* Obteniendo Capítulo *${epNum}* de *${animeTitle}*... ❄️\n> Por favor espera unos momentos mientras descargamos tu regalo navideño 🎁`
+        },
+        { quoted: m }
+      );
 
-      // 1. Probar fuente directa MP4 / HLS si existe
+      const { sources, downloads } = await getEpisodeSources(slug, epNum);
+
+      // Probar fuente directa MP4 / HLS si existe
       const directSource = sources.find(s => s.type === "mp4" || s.type === "hls");
       if (directSource && directSource.type === "mp4") {
         try {
@@ -1214,24 +1461,24 @@ handler.before = async (m, { conn }) => {
             m.chat,
             {
               video: { url: directSource.url },
-              fileName: `${animeData.title} - Ep ${epNum}.mp4`,
+              fileName: `${animeTitle} - Ep ${epNum}.mp4`,
               mimetype: 'video/mp4',
-              caption: `🎬 *${animeData.title}*\n📺 Episodio ${epNum}`
+              caption: `🎄 *ANIME NAVIDEÑO • SHADOW GARDEN* 🎅\n\n🎬 *${animeTitle}*\n📺 *Capítulo:* ${epNum}\n❄️ *¡Feliz Navidad y que disfrutes el episodio!* 🎁`
             },
             { quoted: m }
           );
-          await conn.sendMessage(m.chat, { react: { text: '✅', key: m.key } });
+          await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
           return;
         } catch (directErr) {
           console.warn('[anime-ep] Error enviando video directo, probando alternativas:', directErr?.message);
         }
       }
 
-      // 2. Probar enlaces MEGA con scraper propio (megajs) + fallback a Nexray/CloudRAID
+      // Probar enlaces MEGA con scraper propio (megajs) + fallback a Nexray/CloudRAID
       const megaLinks = downloads.filter(d => d.server === "Mega" && MEGA_RE.test(d.url));
       if (megaLinks.length > 0) {
         megaLinks.sort((a, b) => (a.language === "SUB" ? 0 : 1) - (b.language === "SUB" ? 0 : 1));
-        const filename = `${animeData.slug}-${String(epNum).padStart(2, "0")}.mp4`;
+        const filename = `${slug}-${String(epNum).padStart(2, "0")}.mp4`;
         let downloadedFile = null;
 
         for (const link of megaLinks) {
@@ -1246,14 +1493,22 @@ handler.before = async (m, { conn }) => {
         if (downloadedFile?.file && fs.existsSync(downloadedFile.file)) {
           try {
             const stats = fs.statSync(downloadedFile.file);
-            const caption = `🎬 *${animeData.title}*\n📺 Episodio ${epNum}\n🗣️ Idioma: ${downloadedFile.language || 'N/A'}\n📦 Tamaño: ${downloadedFile.filesize || `${(stats.size / (1024 * 1024)).toFixed(2)} MB`}`;
+            const caption = [
+              `╭───┈ 🎄 *\`SHADOW ANIME • NAVIDEÑO\`* 🎅`,
+              `│ ❄️ *Anime:* ${animeTitle}`,
+              `│ 📺 *Capítulo:* ${epNum}`,
+              `│ 🗣️ *Audio:* ${downloadedFile.language || 'SUB'}`,
+              `│ 📦 *Tamaño:* ${downloadedFile.filesize || `${(stats.size / (1024 * 1024)).toFixed(2)} MB`}`,
+              `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
+              `🎁 _« ¡Que disfrutes tu regalo en esta Navidad de Sombras! »_ ❄️`
+            ].join('\n');
 
             if (stats.size <= 100 * 1024 * 1024) {
               await conn.sendMessage(
                 m.chat,
                 {
                   video: fs.readFileSync(downloadedFile.file),
-                  fileName: downloadedFile.filename || `${animeData.slug}-ep${epNum}.mp4`,
+                  fileName: downloadedFile.filename || `${slug}-ep${epNum}.mp4`,
                   mimetype: 'video/mp4',
                   caption
                 },
@@ -1264,14 +1519,14 @@ handler.before = async (m, { conn }) => {
                 m.chat,
                 {
                   document: fs.readFileSync(downloadedFile.file),
-                  fileName: downloadedFile.filename || `${animeData.slug}-ep${epNum}.mp4`,
+                  fileName: downloadedFile.filename || `${slug}-ep${epNum}.mp4`,
                   mimetype: 'video/mp4',
                   caption
                 },
                 { quoted: m }
               );
             }
-            await conn.sendMessage(m.chat, { react: { text: '✅', key: m.key } });
+            await conn.sendMessage(m.chat, { react: { text: '🎁', key: m.key } }).catch(() => null);
             return;
           } finally {
             if (fs.existsSync(downloadedFile.file)) {
@@ -1281,76 +1536,94 @@ handler.before = async (m, { conn }) => {
         }
       }
 
-      // 3. Si no se pudo descargar el archivo completo o excede límites, ofrecer enlaces
+      // Si no se pudo descargar en el servidor o supera el límite, entregar enlaces disponibles
       if (downloads.length > 0) {
-        let msg = `🎬 *${animeData.title}*\n📺 Episodio ${epNum}\n\n`;
-        msg += `🔗 *Enlaces de descarga disponibles:*\n\n`;
+        let msg = `🎄 *ANIME NAVIDEÑO • SHADOW GARDEN* 🎅\n\n`;
+        msg += `🎬 *${animeTitle}*\n`;
+        msg += `📺 *Capítulo:* ${epNum}\n\n`;
+        msg += `🎁 *Enlaces de descarga navideños disponibles:* ❄️\n\n`;
         downloads.forEach(d => {
           msg += `🔹 *${d.server}* (${d.language || 'N/A'}): ${d.url}\n`;
         });
         await conn.sendMessage(m.chat, { text: msg }, { quoted: m });
-        await conn.sendMessage(m.chat, { react: { text: '🔗', key: m.key } });
+        await conn.sendMessage(m.chat, { react: { text: '🔗', key: m.key } }).catch(() => null);
         return;
       }
 
-      return m.reply('⚠️ No se encontraron fuentes ni enlaces de descarga para este episodio.');
+      return m.reply('❄️ No se encontraron fuentes ni enlaces de descarga para este capítulo en esta Navidad.');
     }
 
+    // 2. Información detallada: info_${slug}
     if (id.startsWith('info_')) {
-      const searchId = id.replace('info_', '');
-      const animeData = global.animeSearches?.[searchId];
+      const slug = id.replace('info_', '');
+      global.animeSearches = global.animeSearches || {};
+      let animeData = global.animeSearches[slug];
 
       if (!animeData) {
-        return m.reply('⚠️ La búsqueda ha expirado.');
+        try {
+          animeData = await getAnimeInfo(slug);
+          global.animeSearches[slug] = animeData;
+        } catch {}
       }
 
-      const detailedInfo = `
-🎬 INFORMACIÓN DETALLADA
+      if (!animeData) {
+        return m.reply('❌ No se pudo cargar la información del anime.');
+      }
 
-📌 *Título:* ${animeData.title}
-📁 *Tipo:* ${animeData.type}
-📅 *Año:* ${animeData.year || 'N/A'}
-🍂 *Temporada:* ${animeData.season || 'N/A'}
-📊 *Estado:* ${animeData.statusStr || 'N/A'}
-🏷️ *Géneros:* ${animeData.genres?.join(', ') || 'N/A'}
-📊 *Episodios Totales:* ${animeData.episodios}
-📝 *Descripción Completa:*
-${animeData.description || 'Sin descripción disponible'}
-
-🌐 *URL:* ${animeData.url}
-🖼️ *Imagen:* ${animeData.image || 'No disponible'}
-`.trim();
+      const detailedInfo = [
+        `╭───┈ 🎄 *\`INFORMACIÓN NAVIDEÑA\`* 🎅`,
+        `│ ❄️ *Título:* ${animeData.title}`,
+        `│ 🎁 *Tipo:* ${animeData.type || 'Anime'}`,
+        `│ ⛄ *Capítulos:* ${animeData.episodios || animeData.episodes?.length || 0}`,
+        `│ 📅 *Año:* ${animeData.year || 'N/A'}`,
+        `│ 🍂 *Temporada:* ${animeData.season || 'N/A'}`,
+        `│ 🌟 *Estado:* ${animeData.statusStr || animeData.status || 'N/A'}`,
+        `│ 🏷️ *Géneros:* ${animeData.genres?.join(', ') || 'N/A'}`,
+        `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─`,
+        ``,
+        `📝 *Sinopsis:*`,
+        `${animeData.synopsis || animeData.description || 'Sin descripción disponible.'}`,
+        ``,
+        `🌐 *Enlace:* ${animeData.url}`
+      ].join('\n');
 
       await conn.sendMessage(m.chat, { text: detailedInfo }, { quoted: m });
     }
 
+    // 3. Lista completa de capítulos: list_${slug}
     if (id.startsWith('list_')) {
-      const searchId = id.replace('list_', '');
-      const animeData = global.animeSearches?.[searchId];
+      const slug = id.replace('list_', '');
+      global.animeSearches = global.animeSearches || {};
+      let animeData = global.animeSearches[slug];
 
       if (!animeData) {
-        return m.reply('⚠️ La búsqueda ha expirado.');
+        try {
+          animeData = await getAnimeInfo(slug);
+          global.animeSearches[slug] = animeData;
+        } catch {}
       }
 
-      const allEpisodes = animeData.episodesList.map(ep => ep.num);
+      const episodes = animeData?.episodes || animeData?.episodesList || [];
+      const episodeNums = episodes.map(ep => ep.number || ep.num);
 
-      let episodeList = `📋 *LISTA COMPLETA DE EPISODIOS*\n\n`;
-      episodeList += `🎬 *${animeData.title}*\n`;
-      episodeList += `📊 Total: ${allEpisodes.length} episodios\n\n`;
+      let episodeList = `╭───┈ 🎄 *\`LISTA DE CAPÍTULOS NAVIDEÑA\`* 🎅\n`;
+      episodeList += `│ ❄️ *Anime:* ${animeData?.title || slug}\n`;
+      episodeList += `│ ⛄ *Total:* ${episodeNums.length} capítulos\n`;
+      episodeList += `╰─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─━─\n\n`;
 
-      for (let i = 0; i < allEpisodes.length; i += 10) {
-        const chunk = allEpisodes.slice(i, i + 10);
-        episodeList += `📁 Episodios ${i + 1}-${i + chunk.length}: ${chunk.join(', ')}\n`;
+      for (let i = 0; i < episodeNums.length; i += 10) {
+        const chunk = episodeNums.slice(i, i + 10);
+        episodeList += `🎁 *Capítulos ${chunk[0]} - ${chunk[chunk.length - 1]}:* ${chunk.map(n => `[Ep ${n}]`).join(' ')}\n`;
       }
 
-      episodeList += `\n💡 Por favor, usa los botones del menú de búsqueda para seleccionar y descargar.`;
+      episodeList += `\n💡 _Selecciona cualquier capítulo en el menú interactivo para descargarlo._ ❄️`;
 
       await conn.sendMessage(m.chat, { text: episodeList }, { quoted: m });
     }
 
   } catch (e) {
     console.error('[anime-buttons] Error:', e);
-    m.reply('💥 Error al procesar tu selección: ' + (e.message || e));
+    m.reply('💥 ❄️ Error al procesar tu selección en esta Navidad: ' + (e.message || e));
   }
 };
 

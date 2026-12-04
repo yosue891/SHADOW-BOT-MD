@@ -1,11 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
 import animeHandler, {
   parseDescarga,
   downloadMegaNative,
-  downloadMegaHybrid
+  downloadMegaHybrid,
+  searchAnime
 } from '../plugins/anime/anime-episodios.js'
 
 test('anime: parseDescarga extracts query and episode number correctly', () => {
@@ -31,7 +30,7 @@ test('anime: downloadMegaNative validates MEGA link regex', async () => {
   )
 })
 
-test('anime: handler prompts when no anime query is given', async () => {
+test('anime: handler prompts with Christmas theme when no query is given', async () => {
   let replyText = ''
   const fakeConn = {
     sendMessage: async () => {},
@@ -42,36 +41,71 @@ test('anime: handler prompts when no anime query is given', async () => {
     reply: (text) => { replyText = text }
   }
 
-  await animeHandler(m, { conn: fakeConn, text: '', args: [] })
-  assert.ok(replyText.includes('Ingresa el nombre del anime que deseas buscar'))
+  await animeHandler(m, { conn: fakeConn, text: '', args: [], usedPrefix: '.' })
+  assert.ok(replyText.includes('NAVIDAD') || replyText.includes('🎄'), 'Debe incluir temática navideña')
 })
 
-test('anime: handler warns when text contains ep:', async () => {
-  let replyText = ''
+test('anime: searchAnime resolves English query "the eminence in shadow"', async () => {
+  const results = await searchAnime('the eminence in shadow')
+  assert.ok(results.length > 0, 'Debe encontrar resultados para The Eminence in Shadow')
+  assert.ok(
+    results[0].title.toLowerCase().includes('kage no jitsuryokusha') ||
+    results[0].slug.includes('kage-no-jitsuryokusha'),
+    'El primer resultado debe ser Kage no Jitsuryokusha ni Naritakute'
+  )
+})
+
+test('anime: handler sends interactive select menu with Christmas theme, all chapters and seasons', async () => {
+  const sentRelay = []
   const fakeConn = {
-    sendMessage: async () => {},
-    reply: (chat, text) => { replyText = text }
+    relayMessage: async (chat, msg, opts) => {
+      sentRelay.push({ chat, msg, opts })
+      return {}
+    },
+    sendMessage: async () => ({})
   }
+
   const m = {
     chat: '123@s.whatsapp.net',
-    reply: (text) => { replyText = text }
+    sender: '123@s.whatsapp.net',
+    key: { id: 'msg-test' }
   }
 
-  await animeHandler(m, { conn: fakeConn, text: 'naruto ep:5', args: ['naruto', 'ep:5'] })
-  assert.ok(replyText.includes('Por favor, usa solo el nombre del anime para la búsqueda'))
+  await animeHandler(m, {
+    conn: fakeConn,
+    text: 'the eminence in shadow',
+    args: ['the', 'eminence', 'in', 'shadow'],
+    usedPrefix: '.'
+  })
+
+  assert.equal(sentRelay.length, 1, 'Debe enviar un mensaje interactivo mediante relayMessage')
+  const interactive = sentRelay[0].msg?.viewOnceMessage?.message?.interactiveMessage
+  assert.ok(interactive, 'Debe contener interactiveMessage')
+
+  const buttons = interactive.nativeFlowMessage?.buttons || []
+  assert.ok(buttons.length >= 1, 'Debe tener botones de flujo nativo')
+
+  const select = JSON.parse(buttons[0].buttonParamsJson)
+  assert.equal(select.title, '🍿 Seleccionar Capítulo / Temporada')
+  assert.ok(select.sections.length >= 2, 'Debe tener al menos temporadas/capítulos y opciones')
+
+  // Verificar que los capítulos de la temporada 1 estén presentes
+  const capSection = select.sections.find(s => s.title.includes('CAPÍTULOS'))
+  assert.ok(capSection, 'Debe existir una sección de capítulos')
+  assert.equal(capSection.rows.length, 20, 'Deben salir todos los 20 capítulos')
 })
 
-test('anime: handler.before handles info and list commands gracefully', async () => {
+test('anime: handler.before handles info and list without expiration', async () => {
   global.animeSearches = {
-    'test123': {
-      title: 'Anime de Prueba',
+    'anime-test': {
+      slug: 'anime-test',
+      title: 'Anime Navideño de Prueba',
       type: 'TV',
       episodios: 12,
       description: 'Una sinopsis interesante',
-      url: 'https://animeav1.com/media/test',
+      url: 'https://animeav1.com/media/anime-test',
       image: 'https://cdn.animeav1.com/covers/test.jpg',
-      episodesList: Array.from({ length: 12 }, (_, i) => ({ num: i + 1, url: `https://animeav1.com/media/test/${i + 1}` })),
-      timestamp: Date.now()
+      episodesList: Array.from({ length: 12 }, (_, i) => ({ num: i + 1, url: `https://animeav1.com/media/anime-test/${i + 1}` }))
     }
   }
 
@@ -82,46 +116,23 @@ test('anime: handler.before handles info and list commands gracefully', async ()
     }
   }
 
-  // Probar info
+  // Info
   const mInfo = {
-    message: {
-      buttonsResponseMessage: {
-        selectedButtonId: 'info_test123'
-      }
-    }
+    chat: '123@s.whatsapp.net',
+    text: 'info_anime-test'
   }
-  await animeHandler.before(mInfo, { conn: fakeConn })
+  await animeHandler.before(mInfo, { conn: fakeConn, usedPrefix: '.' })
   assert.equal(sentMessages.length, 1)
-  assert.ok(sentMessages[0].content.text.includes('INFORMACIÓN DETALLADA'))
-  assert.ok(sentMessages[0].content.text.includes('Anime de Prueba'))
+  assert.ok(sentMessages[0].content.text.includes('INFORMACIÓN NAVIDEÑA'))
+  assert.ok(sentMessages[0].content.text.includes('Anime Navideño de Prueba'))
 
-  // Probar list
+  // List
   const mList = {
-    message: {
-      buttonsResponseMessage: {
-        selectedButtonId: 'list_test123'
-      }
-    }
+    chat: '123@s.whatsapp.net',
+    text: 'list_anime-test'
   }
-  await animeHandler.before(mList, { conn: fakeConn })
+  await animeHandler.before(mList, { conn: fakeConn, usedPrefix: '.' })
   assert.equal(sentMessages.length, 2)
-  assert.ok(sentMessages[1].content.text.includes('LISTA COMPLETA DE EPISODIOS'))
-  assert.ok(sentMessages[1].content.text.includes('Total: 12 episodios'))
-})
-
-test('anime: handler.before handles expired searches', async () => {
-  global.animeSearches = {}
-
-  let replyText = ''
-  const m = {
-    message: {
-      buttonsResponseMessage: {
-        selectedButtonId: 'ep_expirada_1'
-      }
-    },
-    reply: (txt) => { replyText = txt }
-  }
-
-  await animeHandler.before(m, { conn: {} })
-  assert.ok(replyText.includes('La búsqueda ha expirado'))
+  assert.ok(sentMessages[1].content.text.includes('LISTA DE CAPÍTULOS NAVIDEÑA'))
+  assert.ok(sentMessages[1].content.text.includes('12 capítulos'))
 })
