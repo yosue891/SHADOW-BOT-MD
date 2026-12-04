@@ -761,11 +761,12 @@ export async function handler(chatUpdate) {
         m.isCommand = true;
         m.exp += plugin.exp ? parseInt(plugin.exp) : 10;
 
-        if (this.sendPresenceUpdate) {
-            Promise.resolve(this.sendPresenceUpdate(AUDIO_COMMANDS.has(command) ? 'recording' : 'composing', m.chat)).catch(() => {});
-        }
         if (this.readMessages && m.key) {
             Promise.resolve(this.readMessages([m.key])).catch(() => {});
+        }
+        if (this.sendPresenceUpdate) {
+            Promise.resolve(this.sendPresenceUpdate(AUDIO_COMMANDS.has(command) ? 'recording' : 'composing', m.chat)).catch(() => {});
+            await new Promise(r => setTimeout(r, 1));
         }
 
         const pluginCtx = {
