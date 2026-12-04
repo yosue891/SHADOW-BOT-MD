@@ -1,7 +1,54 @@
 import { searchYouTube, firstYouTubeResult } from "../../lib/youtube-search.js"
 import { downloadYouTube } from "../../lib/apiowo.js"
-import fetch from "node-fetch"
 import { generateWAMessageContent, generateWAMessageFromContent, proto } from '@whiskeysockets/baileys'
+
+const DIXHUB_YTDL_URL = "https://dixhub.one/v1/ytdl"
+const DIXHUB_API_KEY = "dix_4jqvfkj1g3c9"
+
+function cleanName(name) {
+  return String(name || "media").replace(/[^\w\s-_.]/gi, "").substring(0, 50)
+}
+
+function fixDownloadUrl(url) {
+  if (!url || typeof url !== 'string') return url
+  return url.replace(/dixhun\.one/gi, 'dixhub.one')
+}
+
+export async function fetchDixYtdl(url, type = "mp3") {
+  const targetType = (type === "video" || type === "mp4") ? "mp4" : "mp3"
+  const params = new URLSearchParams({
+    url,
+    type: targetType
+  })
+
+  const res = await fetch(`${DIXHUB_YTDL_URL}?${params.toString()}`, {
+    method: "GET",
+    headers: {
+      "x-api-key": DIXHUB_API_KEY,
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Accept": "application/json"
+    },
+    signal: AbortSignal.timeout(45000)
+  })
+
+  if (!res.ok) {
+    throw new Error(`DixHub HTTP ${res.status}: ${res.statusText}`)
+  }
+
+  const json = await res.json()
+  if (json?.success && json?.data?.downloadURL) {
+    const d = json.data
+    const downloadUrl = fixDownloadUrl(d.downloadURL)
+    return {
+      download: downloadUrl,
+      download_url: downloadUrl,
+      url: downloadUrl,
+      title: d.title || (targetType === "mp4" ? "video" : "audio")
+    }
+  }
+
+  throw new Error(json?.message || "No se pudo obtener el enlace de descarga de DixHub")
+}
 
 const handler = async (m, { conn, text, command, usedPrefix }) => {
   if (!text) return m.reply(`💫 *Shadow invocando*\n\n🎶 Pronuncia el nombre del video o entrega el enlace de YouTube.`)
@@ -37,8 +84,17 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
 
       let cards = []
       for (let video of videos) {
-        const imageBuffer = (await fetch(video.thumbnail).then(res => res.buffer()))
-        const { imageMessage } = await generateWAMessageContent({ image: imageBuffer }, { upload: conn.waUploadToServer })
+        let imageBuffer = null
+        try {
+          const resThumb = await fetch(video.thumbnail, { signal: AbortSignal.timeout(6000) })
+          if (resThumb.ok) {
+            imageBuffer = Buffer.from(await resThumb.arrayBuffer())
+          }
+        } catch {}
+
+        const { imageMessage } = imageBuffer
+          ? await generateWAMessageContent({ image: imageBuffer }, { upload: conn.waUploadToServer })
+          : { imageMessage: null }
 
         cards.push({
           body: proto.Message.InteractiveMessage.Body.fromObject({ 
@@ -47,7 +103,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
           footer: proto.Message.InteractiveMessage.Footer.fromObject({ text: "Shadow Garden — YouTube" }),
           header: proto.Message.InteractiveMessage.Header.fromObject({ 
             title: "Resultados de Búsqueda", 
-            hasMediaAttachment: true, 
+            hasMediaAttachment: Boolean(imageMessage), 
             imageMessage 
           }),
           nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
@@ -104,30 +160,70 @@ const downloadMedia = async (conn, m, url, title, thumbnail, type) => {
   try {
     const isAudio = type === "mp3" || type === "audio"
     const cleanTitle = cleanName(title) + (isAudio ? ".mp3" : ".mp4")
-    const msg = `🎶 *Shadow — Descarga en curso*\n\n✨ *Título:* ${title}\n🌌 Preparando tu ${isAudio ? "audio..." : "video..."}`
+    const msg = `🎶 *Shadow — Descarga en curso*\n\n✨ *Título:* ${title}\n🌌 Preparando tu ${isAudio ? "audio (MP3)..." : "video (MP4)..."}`
     
     let sent = await conn.sendMessage(m.chat, { text: msg }, { quoted: m })
 
-    const result = await downloadYouTube(url, isAudio ? "audio" : "video")
-    const downloadUrl = result.download
-    const fileTitle = result.title || title
+    let result = null
+    try {
+      result = await fetchDixYtdl(url, isAudio ? "mp3" : "mp4")
+    } catch (errDix) {
+      console.warn("[YTMP] Error en DixHub, reintentando con fallback:", errDix?.message)
+      result = await downloadYouTube(url, isAudio ? "audio" : "video")
+    }
+
+    const downloadUrl = fixDownloadUrl(result?.download || result?.download_url || result?.url)
+    if (!downloadUrl) throw new Error("No se pudo obtener el enlace de descarga.")
+    const fileTitle = cleanName(result.title || title)
 
     if (isAudio) {
-      await conn.sendMessage(m.chat, {
-        audio: { url: downloadUrl },
-        mimetype: "audio/mpeg",
-        fileName: cleanTitle
-      }, { quoted: m })
+      try {
+        await conn.sendMessage(m.chat, {
+          audio: { url: downloadUrl },
+          mimetype: "audio/mpeg",
+          fileName: `${fileTitle}.mp3`,
+          ptt: false
+        }, { quoted: m })
+      } catch (errSend) {
+        console.warn("[YTMP AUDIO] Falló envío por URL, descargando buffer:", errSend?.message)
+        const res = await fetch(downloadUrl, {
+          headers: { "User-Agent": "Mozilla/5.0" },
+          redirect: "follow",
+          signal: AbortSignal.timeout(60000)
+        })
+        const buf = Buffer.from(await res.arrayBuffer())
+        await conn.sendMessage(m.chat, {
+          audio: buf,
+          mimetype: "audio/mpeg",
+          fileName: `${fileTitle}.mp3`,
+          ptt: false
+        }, { quoted: m })
+      }
     } else {
-      await conn.sendMessage(m.chat, {
-        video: { url: downloadUrl },
-        mimetype: "video/mp4",
-        fileName: cleanTitle
-      }, { quoted: m })
+      try {
+        await conn.sendMessage(m.chat, {
+          video: { url: downloadUrl },
+          mimetype: "video/mp4",
+          fileName: `${fileTitle}.mp4`
+        }, { quoted: m })
+      } catch (errSend) {
+        console.warn("[YTMP VIDEO] Falló envío por URL, descargando buffer:", errSend?.message)
+        const res = await fetch(downloadUrl, {
+          headers: { "User-Agent": "Mozilla/5.0" },
+          redirect: "follow",
+          signal: AbortSignal.timeout(60000)
+        })
+        const buf = Buffer.from(await res.arrayBuffer())
+        await conn.sendMessage(m.chat, {
+          video: buf,
+          mimetype: "video/mp4",
+          fileName: `${fileTitle}.mp4`
+        }, { quoted: m })
+      }
     }
 
     await conn.sendMessage(m.chat, {
-      text: `🎶 *Shadow — Operación completada*\n\n✨ *Título:* ${fileTitle}\n🌌 Entregada completa uwu.`,
+      text: `🎶 *Shadow — Operación completada*\n\n✨ *Título:* ${fileTitle}\n🌌 Entregado con éxito.`,
       edit: sent.key
     })
     await m.react("✅")
@@ -137,8 +233,6 @@ const downloadMedia = async (conn, m, url, title, thumbnail, type) => {
     await m.react("❌")
   }
 }
-
-const cleanName = (name) => name.replace(/[^\w\s-_.]/gi, "").substring(0, 50)
 
 handler.command = ["ytmp3", "playvid", "ytv", "ytmp4", "yt"]
 handler.tags = ["descargas"]
