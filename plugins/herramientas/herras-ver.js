@@ -1,30 +1,235 @@
-let { downloadContentFromMessage } = (await import('@whiskeysockets/baileys'))
+import { downloadContentFromMessage, downloadMediaMessage } from '@whiskeysockets/baileys'
+
+function getMediaType(media) {
+  const mime = String(media?.mimetype || '').toLowerCase()
+  if (mime.includes('video')) return 'video'
+  if (mime.includes('audio')) return 'audio'
+  if (mime.includes('image')) return 'image'
+  return 'document'
+}
+
+export function findInnerMedia(target, depth = 0) {
+  if (!target || typeof target !== 'object' || depth > 8) return null
+
+  // Si el objeto ya tiene directPath o url junto con mimetype o mediaKey
+  if ((target.url || target.directPath) && (target.mimetype || target.mediaKey)) {
+    return {
+      media: target,
+      type: getMediaType(target)
+    }
+  }
+
+  const keys = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage']
+  for (const k of keys) {
+    if (target[k] && (target[k].url || target[k].directPath)) {
+      return {
+        media: target[k],
+        type: k.replace('Message', '').toLowerCase()
+      }
+    }
+  }
+
+  // Buscar en propiedades comunes de Baileys / WhatsApp
+  const subKeys = [
+    'viewOnceMessage',
+    'viewOnceMessageV2',
+    'viewOnceMessageV2Extension',
+    'ephemeralMessage',
+    'documentWithCaptionMessage',
+    'message',
+    'mediaMessage',
+    'msg',
+    'fakeObj',
+    'vM'
+  ]
+  for (const sk of subKeys) {
+    if (target[sk]) {
+      const found = findInnerMedia(target[sk], depth + 1)
+      if (found) return found
+    }
+  }
+
+  // Búsqueda recursiva general
+  for (const k of Object.keys(target)) {
+    if (target[k] && typeof target[k] === 'object' && !subKeys.includes(k) && !keys.includes(k)) {
+      const found = findInnerMedia(target[k], depth + 1)
+      if (found) return found
+    }
+  }
+
+  return null
+}
+
+export async function downloadMediaPayload(mediaPayload, quoted, conn) {
+  if (!mediaPayload || !mediaPayload.media) return null
+
+  const { media, type } = mediaPayload
+
+  // 1. Intentar descargar directamente con downloadContentFromMessage
+  if (media.url || media.directPath) {
+    try {
+      const cleanMedia = { ...media }
+
+      // Normalizar mediaKey si viene serializado como Buffer JSON o array
+      if (cleanMedia.mediaKey) {
+        if (cleanMedia.mediaKey?.data && Array.isArray(cleanMedia.mediaKey.data)) {
+          cleanMedia.mediaKey = Buffer.from(cleanMedia.mediaKey.data)
+        } else if (!Buffer.isBuffer(cleanMedia.mediaKey)) {
+          cleanMedia.mediaKey = Buffer.from(cleanMedia.mediaKey)
+        }
+      }
+
+      const stream = await downloadContentFromMessage(cleanMedia, type)
+      if (stream) {
+        const chunks = []
+        for await (const chunk of stream) {
+          chunks.push(chunk)
+        }
+        const buf = Buffer.concat(chunks)
+        if (buf.length > 0) return buf
+      }
+    } catch (errStream) {
+      console.warn('[VER] Error en downloadContentFromMessage:', errStream?.message)
+    }
+  }
+
+  // 2. Intentar con quoted.download() si está disponible
+  if (typeof quoted?.download === 'function') {
+    try {
+      const buf = await quoted.download()
+      if (Buffer.isBuffer(buf) && buf.length > 0) return buf
+    } catch {}
+  }
+
+  // 3. Intentar con downloadMediaMessage de Baileys
+  if (quoted) {
+    try {
+      const wrapMsg = {
+        key: quoted.key || {},
+        message: {
+          [`${type}Message`]: media
+        }
+      }
+      const buf = await downloadMediaMessage(
+        wrapMsg,
+        'buffer',
+        {},
+        { reuploadRequest: conn?.updateMediaMessage }
+      )
+      if (Buffer.isBuffer(buf) && buf.length > 0) return buf
+    } catch {}
+  }
+
+  // 4. Intentar con conn.downloadM si está implementado en lib/simple.js
+  if (typeof conn?.downloadM === 'function') {
+    try {
+      const buf = await conn.downloadM(media, type)
+      if (Buffer.isBuffer(buf) && buf.length > 0) return buf
+    } catch {}
+  }
+
+  return null
+}
 
 let handler = async (m, { conn, usedPrefix }) => {
-let quoted = m.quoted
-if (!quoted) return conn.reply(m.chat, `> ❐ Por favor, responde a un mensaje de una sola vez "ViewOnce" para ver su contenido.`, m)
-try {
-await m.react('🕒')
-let viewOnceMessage = quoted.viewOnce ? quoted : quoted.mediaMessage?.imageMessage || quoted.mediaMessage?.videoMessage || quoted.mediaMessage?.audioMessage
-let messageType = viewOnceMessage.mimetype || quoted.mtype
-let stream = await downloadContentFromMessage(viewOnceMessage, messageType.split('/')[0])    
-if (!stream) return conn.reply(m.chat, `✦ 𝖫𝗈 𝗌𝖾𝗇𝗍𝗂𝗆𝗈𝗌, 𝗇𝗈 𝗌𝖾 𝗉𝗎𝖽𝗈 𝖼𝖺𝗋𝗀𝖺𝗋 𝖾𝗅 𝖼𝗈𝗇𝗍𝖾𝗇𝗂𝖽𝗈.`, m)  
-let buffer = Buffer.from([])
-for await (const chunk of stream) {
-buffer = Buffer.concat([buffer, chunk])
+  const quoted = m.quoted
+  const contextQuoted = m.msg?.contextInfo?.quotedMessage || m.message?.extendedTextMessage?.contextInfo?.quotedMessage
+
+  if (!quoted && !contextQuoted && !m.message?.viewOnceMessage && !m.message?.viewOnceMessageV2) {
+    return conn.reply(
+      m.chat,
+      `> ❐ Por favor, responde a un mensaje de una sola vez (ViewOnce) para ver su contenido.`,
+      m
+    )
+  }
+
+  try {
+    await m.react?.('🕒').catch(() => null)
+
+    // Buscar el payload multimedia en quoted, contextInfo o en el propio mensaje
+    const mediaPayload =
+      findInnerMedia(quoted) ||
+      findInnerMedia(contextQuoted) ||
+      findInnerMedia(m.message)
+
+    if (!mediaPayload || !mediaPayload.media) {
+      await m.react?.('⚠️').catch(() => null)
+      return conn.reply(
+        m.chat,
+        `⚠️ No se encontró contenido multimedia válido en el mensaje citado.\n> Asegúrate de responder directamente a una imagen, video o nota de voz de una sola vez.`,
+        m
+      )
+    }
+
+    const { media, type } = mediaPayload
+    const buffer = await downloadMediaPayload(mediaPayload, quoted, conn)
+
+    if (!buffer || buffer.length === 0) {
+      await m.react?.('✖️').catch(() => null)
+      return conn.reply(
+        m.chat,
+        `✦ Lo sentimos, no se pudo descargar el contenido multimedia.\n> Es posible que el mensaje de una sola vez ya haya expirado en los servidores de WhatsApp.`,
+        m
+      )
+    }
+
+    const caption = media.caption || media.text || quoted?.caption || quoted?.text || ''
+    const mimetype = media.mimetype || ''
+
+    if (type === 'video') {
+      await conn.sendMessage(
+        m.chat,
+        {
+          video: buffer,
+          caption: caption,
+          mimetype: mimetype || 'video/mp4'
+        },
+        { quoted: m }
+      )
+    } else if (type === 'image') {
+      await conn.sendMessage(
+        m.chat,
+        {
+          image: buffer,
+          caption: caption,
+          mimetype: mimetype || 'image/jpeg'
+        },
+        { quoted: m }
+      )
+    } else if (type === 'audio') {
+      await conn.sendMessage(
+        m.chat,
+        {
+          audio: buffer,
+          mimetype: mimetype || 'audio/ogg; codecs=opus',
+          ptt: Boolean(media.ptt)
+        },
+        { quoted: m }
+      )
+    } else if (type === 'document') {
+      await conn.sendMessage(
+        m.chat,
+        {
+          document: buffer,
+          caption: caption,
+          mimetype: mimetype || 'application/octet-stream',
+          fileName: media.fileName || 'viewOnce_file'
+        },
+        { quoted: m }
+      )
+    }
+
+    await m.react?.('✔️').catch(() => null)
+  } catch (e) {
+    console.error('[HERRAS-VER ERROR]:', e)
+    await m.react?.('✖️').catch(() => null)
+    conn.reply(
+      m.chat,
+      `⚠︎ Se ha producido un problema.\n> Usa *${usedPrefix}report* para informarlo.\n\n${e.message || e}`,
+      m
+    )
+  }
 }
-if (messageType.includes('video')) {
-await conn.sendMessage(m.chat, { video: buffer, caption: viewOnceMessage.caption || '', mimetype: 'video/mp4' }, { quoted: m })
-} else if (messageType.includes('image')) {
-await conn.sendMessage(m.chat, { image: buffer, caption: viewOnceMessage.caption || '' }, { quoted: m })
-} else if (messageType.includes('audio')) {
-await conn.sendMessage(m.chat, { audio: buffer, mimetype: 'audio/ogg; codecs=opus', ptt: viewOnceMessage.ptt || false }, { quoted: m })  
-}
-await m.react('✔️')
-} catch (e) {
-await m.react('✖️')
-conn.reply(m.chat, `⚠︎ Se ha producido un problema.\n> Usa *${usedPrefix}report* para informarlo.\n\n${e.message}`, m)
-}}
 
 handler.help = ['ver']
 handler.tags = ['tools']
