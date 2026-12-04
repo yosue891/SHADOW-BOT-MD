@@ -448,6 +448,27 @@ export async function handler(chatUpdate) {
     m = smsg(this, m) || m;
     if (!m || !m.sender || !m.chat || m.chat === "status@broadcast" || m.chat.endsWith("@newsletter")) return;
 
+    const lidCache = global.__shadowLidCache || (global.__shadowLidCache = new Map());
+    const learnLidPair = (a, b) => {
+        if (!a || !b) return;
+        const na = normalizeJid(a, this);
+        const nb = normalizeJid(b, this);
+        if (na.endsWith("@lid") && nb.endsWith("@s.whatsapp.net")) setLidEntry(lidCache, na, nb);
+        else if (nb.endsWith("@lid") && na.endsWith("@s.whatsapp.net")) setLidEntry(lidCache, nb, na);
+    };
+    learnLidPair(m.key?.participant, m.key?.participantAlt);
+    learnLidPair(m.key?.remoteJid, m.key?.remoteJidAlt);
+    if (m.sender.endsWith("@lid")) {
+        const cleanLid = normalizeJid(m.sender, this);
+        if (!lidCache.has(cleanLid) && this.signalRepository?.lidMapping?.getPNForLID) {
+            try {
+                const pn = await this.signalRepository.lidMapping.getPNForLID(cleanLid);
+                const cleanPn = normalizeJid(pn, this);
+                if (cleanPn.endsWith("@s.whatsapp.net")) setLidEntry(lidCache, cleanLid, cleanPn);
+            } catch {}
+        }
+    }
+
     let prefixRegex = global.prefix;
     let usedPrefix = global.prefix || "";
     const senderNumber = (this.user.jid || this.user.id || '').split('@')[0].replace(/:\d+$/, '');

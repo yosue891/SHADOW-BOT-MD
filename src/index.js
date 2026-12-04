@@ -648,6 +648,7 @@ try {
 if (conn.handler) conn.ev.off('messages.upsert', conn.handler)
 if (conn.participantsUpdate) conn.ev.off('group-participants.update', conn.participantsUpdate)
 if (conn.groupsUpdate) conn.ev.off('groups.update', conn.groupsUpdate)
+if (conn.lidMappingUpdate) conn.ev.off('lid-mapping.update', conn.lidMappingUpdate)
 if (conn.connectionUpdate) conn.ev.off('connection.update', conn.connectionUpdate)
 if (conn.credsUpdate) conn.ev.off('creds.update', conn.credsUpdate)
 const activeSocket = conn
@@ -657,11 +658,20 @@ conn.groupsUpdate = (updates) => {
   if (!Array.isArray(updates)) return
   for (const u of updates) if (u?.id) invalidateGroup(activeSocket, u.id)
 }
+conn.lidMappingUpdate = (mapping) => {
+  const list = Array.isArray(mapping) ? mapping : [mapping]
+  for (const item of list) {
+    const lid = item?.lid ? String(item.lid).trim().replace(/:\d+@/, '@').toLowerCase() : ''
+    const pn = item?.pn ? String(item.pn).trim().replace(/:\d+@/, '@').toLowerCase() : ''
+    if (lid.endsWith('@lid') && pn.endsWith('@s.whatsapp.net')) setLidCache(lid, pn)
+  }
+}
 conn.connectionUpdate = connectionUpdate.bind(global.conn)
 conn.credsUpdate = saveCreds.bind(global.conn, true)
 conn.ev.on('messages.upsert', conn.handler)
 conn.ev.on('group-participants.update', conn.participantsUpdate)
 conn.ev.on('groups.update', conn.groupsUpdate)
+conn.ev.on('lid-mapping.update', conn.lidMappingUpdate)
 conn.ev.on('connection.update', conn.connectionUpdate)
 conn.ev.on('creds.update', conn.credsUpdate)
 isInit = false
