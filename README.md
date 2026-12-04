@@ -86,6 +86,26 @@ Este software es un proyecto independiente y no está afiliado ni respaldado por
 
 ---
 
+### Creador y Colaboradores
+
+<div align="center">
+  <a href="https://github.com/yosue891">
+    <img src="https://github.com/yosue891.png" width="110" height="110" alt="Yosue" />
+  </a>
+  <p><strong>Yosue</strong> — Creador</p>
+</div>
+
+<p align="center">
+  <a href="https://github.com/toZyn"><img src="https://github.com/toZyn.png" width="52" height="52" alt="toZyn" /></a>
+  <a href="https://github.com/naut21"><img src="https://github.com/naut21.png" width="52" height="52" alt="naut21" /></a>
+  <a href="https://github.com/GianPoolS"><img src="https://github.com/GianPoolS.png" width="52" height="52" alt="GianPoolS" /></a>
+  <a href="https://github.com/DevZylJx"><img src="https://github.com/DevZylJx.png" width="52" height="52" alt="DevZylJx" /></a>
+  <a href="https://github.com/Andresv27728"><img src="https://github.com/Andresv27728.png" width="52" height="52" alt="Andresv27728" /></a>
+  <a href="https://github.com/dvwilker"><img src="https://github.com/dvwilker.png" width="52" height="52" alt="dvwilker" /></a>
+</p>
+
+---
+
 ### Licencia
 
 Distribuido bajo licencia **MIT**.
