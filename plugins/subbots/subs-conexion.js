@@ -332,7 +332,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
     args: [...args],
     usedPrefix,
     command,
-    pairingPhoneNumber,
+    pairingPhoneNumber: pairingNumber,
     fromCommand: true
   })
 }
