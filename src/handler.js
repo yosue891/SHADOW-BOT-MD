@@ -421,7 +421,7 @@ export async function handler(chatUpdate) {
         }
         return;
     }
-    await this.pushMessage?.(chatUpdate.messages)?.catch?.(console.error);
+    if (this.pushMessage) Promise.resolve(this.pushMessage(chatUpdate.messages)).catch(() => {});
     let m = messages[0];
     if (!m) return;
     if (global.db.data == null) await global.loadDatabase();
@@ -765,8 +765,12 @@ export async function handler(chatUpdate) {
             Promise.resolve(this.readMessages([m.key])).catch(() => {});
         }
         if (this.sendPresenceUpdate) {
-            Promise.resolve(this.sendPresenceUpdate(AUDIO_COMMANDS.has(command) ? 'recording' : 'composing', m.chat)).catch(() => {});
-            await new Promise(r => setTimeout(r, 1));
+            const chatJid = m.chat;
+            const presenceType = AUDIO_COMMANDS.has(command) ? 'recording' : 'composing';
+            Promise.resolve(this.sendPresenceUpdate(presenceType, chatJid)).catch(() => {});
+            setTimeout(() => {
+                Promise.resolve(this.sendPresenceUpdate('paused', chatJid)).catch(() => {});
+            }, 1);
         }
 
         const pluginCtx = {
