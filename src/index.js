@@ -16,7 +16,7 @@ import pino from 'pino'
 import path, { join } from 'path'
 import { Boom } from '@hapi/boom'
 import { makeWASocket, protoType, serialize } from '../lib/simple.js'
-import { SQLiteLow, useSQLiteAuthState, clearSQLiteSession, closeAllSqlite } from '../lib/sqlite-db.js'
+import { SQLiteLow, useSQLiteAuthState, clearSQLiteSession, closeAllSqlite, listRegisteredSessions } from '../lib/sqlite-db.js'
 import { peekGroup, invalidateGroup } from '../lib/group-cache.js'
 import { DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } from '@whiskeysockets/baileys'
 import { parsePhoneNumber } from 'awesome-phonenumber'
@@ -144,9 +144,13 @@ if (global.conn) global.conn.credsUpdate = saveCreds.bind(global.conn, true)
 }
 let currentBaileysVersion
 try {
-const latestBaileys = await fetchLatestBaileysVersion()
-currentBaileysVersion = latestBaileys.version
-console.log(chalk.gray(`[ Baileys ] Versión Web: ${currentBaileysVersion.join('.')}`))
+const latestBaileys = await Promise.race([
+  fetchLatestBaileysVersion(),
+  new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))
+])
+currentBaileysVersion = latestBaileys?.version
+global.__baileysVersion = currentBaileysVersion
+if (currentBaileysVersion) console.log(chalk.gray(`[ Baileys ] Versión Web: ${currentBaileysVersion.join('.')}`))
 } catch (error) {
 console.log(chalk.gray(`[ Baileys ] Usando versión integrada: ${error.message}`))
 }
@@ -688,22 +692,31 @@ mkdirSync(rtU, { recursive: true })
 }
 
 global.rutaJadiBot = rtU
-if (global.MichiJadibts) {
-if (!existsSync(global.rutaJadiBot)) {
-mkdirSync(global.rutaJadiBot, { recursive: true })
-console.log(chalk.bold.cyan(`ꕥ La carpeta: ${jadi} se creó correctamente.`))
-} else {
-console.log(chalk.bold.cyan(`ꕥ La carpeta: ${jadi} ya está creada.`))
+async function autoReconnectSubBots() {
+  if (!global.MichiJadibts) return
+  try {
+    const targets = new Set()
+    for (const sess of listRegisteredSessions(global.jadi)) {
+      targets.add(path.resolve(process.cwd(), sess))
+    }
+    if (existsSync(global.rutaJadiBot)) {
+      for (const entry of readdirSync(global.rutaJadiBot, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue
+        const botPath = join(global.rutaJadiBot, entry.name)
+        if (existsSync(join(botPath, 'creds.json'))) targets.add(path.resolve(botPath))
+      }
+    }
+    const activePaths = new Set((global.conns || []).filter(s => s?.ws?.readyState === 1).map(s => s._sessionPath).filter(Boolean))
+    for (const botPath of targets) {
+      if (activePaths.has(botPath)) continue
+      MichiJadiBot({ pathMichiJadiBot: botPath, m: null, conn: global.conn, args: [], usedPrefix: '/', command: 'serbot', fromCommand: false }).catch(e => console.error('[SUB-BOT] Error reconectando:', e?.message || e))
+      await delay(800)
+    }
+  } catch (e) {
+    console.error('[SUB-BOT] Error en autoReconnectSubBots:', e?.message || e)
+  }
 }
-const readRutaJadiBot = readdirSync(rutaJadiBot)
-if (readRutaJadiBot.length > 0) {
-const creds = 'creds.json'
-for (const gjbts of readRutaJadiBot) {
-const botPath = join(rutaJadiBot, gjbts)
-const readBotPath = readdirSync(botPath)
-if (readBotPath.includes(creds)) {
-MichiJadiBot({pathMichiJadiBot: botPath, m: null, conn, args: '', usedPrefix: '/', command: 'serbot'})
-}}}}
+setTimeout(() => { autoReconnectSubBots().catch(() => {}) }, 1500)
 
 const pluginFolder = join(__dirname, '../plugins')
 const pluginFilter = (filename) => /\.js$/.test(filename)
@@ -924,10 +937,19 @@ setInterval(() => {
   if (!Array.isArray(global.conns)) return
   for (let i = global.conns.length - 1; i >= 0; i--) {
     const sock = global.conns[i]
-    if (!sock || (!sock.user && (!sock.ws || sock.ws.readyState === 3))) {
-      try { sock?.ev?.removeAllListeners() } catch {}
-      try { sock?.ws?.close() } catch {}
+    if (!sock) {
       global.conns.splice(i, 1)
+      continue
+    }
+    const dead = !sock.ws || sock.ws.readyState === 3
+    if (dead && !sock._reconnectPending) {
+      if (sock._reconnect && sock.authState?.creds?.registered) {
+        sock._reconnect().catch(() => {})
+      } else if (!sock.user) {
+        try { sock?.ev?.removeAllListeners() } catch {}
+        try { sock?.ws?.close() } catch {}
+        global.conns.splice(i, 1)
+      }
     }
   }
 }, 60000)

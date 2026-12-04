@@ -25,7 +25,7 @@ global.vs = "^1.3.2"
 global.nameqr = "ShadowBot"
 global.sessions = "Sessions/Principal"
 global.jadi = "Sessions/SubBot"
-global.MichiJadibts = false
+global.MichiJadibts = true
 
 global.multiplier = 1
 global.botname = "🎄 ღ𝐒𝐇𝐀𝐃𝐎𝐖-𝐁𝐎𝐓-𝐌𝐃 • 𝐍𝐀𝐕𝐈𝐃𝐀𝐃༻๖ۣۜ 🎅"

@@ -384,6 +384,7 @@ export default handler
 
 export async function MichiJadiBot(options) {
   let { pathMichiJadiBot, m, conn, args, usedPrefix, command, pairingPhoneNumber } = options
+  args = Array.isArray(args) ? args : []
 
   if (command === 'code') {
     command = 'qr'
@@ -417,15 +418,19 @@ export async function MichiJadiBot(options) {
     return
   }
 
-  let version
-  try {
-    const latest = await fetchLatestBaileysVersion()
-    version = latest?.version
-  } catch (e) {
-    console.error('[SUB-BOT] No se pudo obtener la versión reciente de WhatsApp Web:', e.message)
+  let version = global.__baileysVersion
+  if (!version) {
+    try {
+      const latest = await Promise.race([
+        fetchLatestBaileysVersion(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))
+      ])
+      version = latest?.version
+      if (version) global.__baileysVersion = version
+    } catch {}
   }
   const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 120, useClones: false })
-  const { state, saveCreds } = await useSQLiteAuthState(pathMichiJadiBot)
+  let { state, saveCreds } = await useSQLiteAuthState(pathMichiJadiBot)
   const connectionOptions = {
     logger: pino({ level: 'fatal' }),
     printQRInTerminal: false,
@@ -528,7 +533,11 @@ export async function MichiJadiBot(options) {
       }
 
       if (reason === 440) {
-        console.log(chalk.bold.magentaBright(`\n┆ La conexión (+${path.basename(pathMichiJadiBot)}) fue reemplazada por otra sesión activa.`))
+        console.log(chalk.bold.magentaBright(`\n┆ La conexión (+${path.basename(pathMichiJadiBot)}) fue reemplazada. Reintentando en 15s...`))
+        if (subReconnectCount < 5) {
+          await delay(15000)
+          await creloadHandler(true).catch(console.error)
+        }
         return
       }
 
@@ -538,6 +547,7 @@ export async function MichiJadiBot(options) {
         try { sock.ws?.close() } catch {}
         const idx = global.conns.indexOf(sock)
         if (idx >= 0) global.conns.splice(idx, 1)
+        clearSQLiteSession(pathMichiJadiBot)
         fs.rmSync(pathMichiJadiBot, { recursive: true, force: true })
         return
       }
@@ -551,14 +561,15 @@ export async function MichiJadiBot(options) {
       sock._reconnectCount = 0
       await joinChannels(sock)
       await sock.newsletterFollow('120363403739366547@newsletter').catch(() => {})
-      const userJid = sock.authState.creds.me.jid || `${path.basename(pathMichiJadiBot)}@s.whatsapp.net`
-      const userName = sock.authState.creds.me.name || 'Anónimo'
+      const userJid = sock.authState.creds.me?.jid || sock.authState.creds.me?.id || `${path.basename(pathMichiJadiBot)}@s.whatsapp.net`
+      const userName = sock.authState.creds.me?.name || 'Anónimo'
       console.log(chalk.bold.cyanBright(`\n❒⸺⸺⸺⸺【• SUB-BOT •】⸺⸺⸺⸺❒\n│\n│ ❍ ${userName} (+${path.basename(pathMichiJadiBot)}) conectado exitosamente.\n│\n❒⸺⸺⸺【• CONECTADO •】⸺⸺⸺❒`))
       sock.isInit = true
       if (!global.conns.includes(sock)) global.conns.push(sock)
-      const targetChat = m?.chat || userJid
-      const userSender = m?.sender || userJid
-      await conn.sendMessage(targetChat, { text: isSubBotConnected(userSender) ? `> @${userSender.split('@')[0]}, ❐ Has registrado un nuevo _shadow_ *Sub-Bot* 👻` : `> ❀ Has registrado un nuevo *Sub-Bot!* [@${userSender.split('@')[0]}]`, mentions: [userSender] }, { quoted: m || null })
+      if (options.fromCommand && m?.chat && conn?.sendMessage) {
+        const userSender = m?.sender || userJid
+        await conn.sendMessage(m.chat, { text: isSubBotConnected(userSender) ? `> @${userSender.split('@')[0]}, ❐ Has registrado un nuevo _shadow_ *Sub-Bot* 👻` : `> ❀ Has registrado un nuevo *Sub-Bot!* [@${userSender.split('@')[0]}]`, mentions: [userSender] }, { quoted: m }).catch(() => {})
+      }
     }
   }
 
@@ -575,6 +586,12 @@ export async function MichiJadiBot(options) {
       const oldChats = sock.chats
       const oldSock = sock
       const reconnectCount = sock._reconnectCount || 0
+      try {
+        const freshAuth = await useSQLiteAuthState(pathMichiJadiBot)
+        state = freshAuth.state
+        saveCreds = freshAuth.saveCreds
+        connectionOptions.auth = { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' })) }
+      } catch {}
       try { sock.ev.removeAllListeners() } catch {}
       try { sock.end?.(new Error("Restarting")); sock.ws?.close() } catch {}
       sock = makeWASocket(connectionOptions, { chats: oldChats })
@@ -585,6 +602,9 @@ export async function MichiJadiBot(options) {
       sock.isPairingRequested = false
       isInit = true
     }
+
+    sock._sessionPath = path.resolve(pathMichiJadiBot)
+    sock._reconnect = () => creloadHandler(true)
 
     if (!isInit) {
       sock.ev.off('messages.upsert', sock.handler)
