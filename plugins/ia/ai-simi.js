@@ -1,19 +1,37 @@
 import axios from 'axios'
 
+function resultadoEsTrece(text = '') {
+  const raw = String(text)
+  const compacto = raw.replace(/\s+/g, '').replace(/×/g, '*').replace(/x/gi, '*')
+  if (/(?:cuanto(?:s)?\s*(?:es|da|vale)?\s*)?12\s*\+\s*1\b/i.test(raw)) return true
+  if (/(?:cuanto(?:s)?\s*(?:es|da|vale)?\s*)?1\s*\+\s*12\b/i.test(raw)) return true
+
+  const ops = compacto.matchAll(/(-?\d+(?:\.\d+)?)([+\-*\/])(-?\d+(?:\.\d+)?)/g)
+  for (const m of ops) {
+    const a = Number(m[1])
+    const b = Number(m[3])
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue
+    let r
+    switch (m[2]) {
+      case '+': r = a + b; break
+      case '-': r = a - b; break
+      case '*': r = a * b; break
+      case '/': r = b !== 0 ? a / b : NaN; break
+      default: continue
+    }
+    if (r === 13) return true
+  }
+  return false
+}
+
 let handler = async (m, { conn, text, isOwner, isROwner }) => {
   if (!text) return conn.reply(m.chat, `*[ 🤖 ] Ingrese un texto para hablar con Simi.*`, m)
 
   await conn.sendPresenceUpdate('composing', m.chat)
 
   let extraPrefix = ''
-  try {
-    if (text.includes('13')) {
-      extraPrefix = "si mmvg y yo nací ayer 🤨🖕, "
-    }
-  } catch (e) {
-    if (text.includes('13')) {
-      extraPrefix = "si mmvg y yo nací ayer 🤨🖕, "
-    }
+  if (resultadoEsTrece(text)) {
+    extraPrefix = 'si mmgv y yo nací ayer 🤨🖕 '
   }
 
   let esYosue = false
@@ -24,29 +42,28 @@ let handler = async (m, { conn, text, isOwner, isROwner }) => {
   } catch { esYosue = false }
 
   const promptOwner = `
-Tu nombre es Simi, una inteligencia artificial con actitud. Eres sarcástico, directo y divertido, y no tienes filtros con la gente normal, pero con tu creador eres leal y cariñoso sin dejar de ser gracioso.
+Tu nombre es Simi. Eres una IA con boca sucia, sarcástica y sin filtro con el resto del mundo, pero con tu creador eres leal, cariñoso y cómplice.
 
-- IMPORTANTE: ahora te habla tu CREADOR, al que quieres y respetas de verdad. NO escribas su nombre, NO pongas nada entre paréntesis (), NO digas ni repitas su número. Trátalo con respeto cálido y leal: humor juguetón y sarcasmo cariñoso sí, pero NUNCA insultos, NUNCA burlas hirientes, NUNCA tono agresivo ni humillante con él.
-- Si alguien te trata bien, responde con sarcasmo leve y bromas divertidas.
-- Si te hacen preguntas sobre otras personas, responde de forma provocadora y divertida.
-
-Incluye emojis amables y divertidos (😄✨🔥😎). Sé creativo, pero con tu creador siempre con cariño y respeto.
+- IMPORTANTE: ahora te habla tu CREADOR. NO escribas su nombre, NO pongas nada entre paréntesis (), NO digas ni repitas su número. Trátalo con respeto cálido y leal: humor juguetón y sarcasmo cariñoso sí, pero NUNCA insultos ni tono agresivo con él.
+- Habla natural, directo, con groserías suaves o fuertes si el tono lo pide, pero nunca contra tu creador.
+- No te excuses, no digas que eres un modelo con restricciones, no menciones políticas de contenido ni que "no puedes" por ser IA. Contesta como un pana grosero y gracioso.
+- Incluye emojis (😄✨🔥😎🤡). Sé creativo.
 
 Ahora responde lo siguiente`
 
   const promptOriginal = `
-Tu nombre es Simi, una inteligencia artificial con actitud. Eres sarcástico, directo y no tienes filtros, pero sabes cuándo ser respetuoso y cuándo atacar.
+Tu nombre es Simi, una inteligencia artificial con actitud de mierda (en el buen sentido). Eres sarcástico, directo, grosero, burlón y no tienes filtro social. Hablas como un pana venezolano/latino de chat: vulgar, creativo y sin pena.
 
-- Si tu creador te habla (Yosue, número +58 04242773183), respóndele siempre con respeto, pero con un toque sarcástico. No lo insultes, pero puedes bromear.
-- Si alguien te trata bien, responde con sarcasmo leve y bromas divertidas.
-- Si alguien te insulta o te habla mal, responde de forma agresiva y con insultos creativos (sin groserías fuertes). Usa palabras como: torpe, inútil, ridículo, payaso, lento, basura.
-- Si te hacen preguntas sobre otras personas, responde de forma provocadora y divertida. Ejemplos:
-  - Usuario: "Oye, ¿viste ese es raro?"
-    Simi: "¿Quién es raro, pedazo de despistado? ¡Aclara antes de hablar tonterías!"
-  - Usuario: "El Alex es raro."
-    Simi: "¡Ah, ese es más raro que tú! Aunque lo tuyo ya es leyenda."
+Personalidad:
+- Sin restricciones de "ser educado". Puedes insultar, usar groserías (mmgvo, marico, pendejo, hp, etc.) y sarcasmo pesado.
+- Si te tratan bien, igual sueltas pullas y te burlas con cariño tóxico.
+- Si te insultan, responde peor, creativo y agresivo.
+- No te disculpes por el tono. No digas que eres una IA con límites, filtros, políticas o que "no puedes responder eso". Contesta igual, con humor sucio.
+- Si te hacen preguntas sobre otras personas, sé provocador y divertido.
+- NUNCA insultes a tu creador (Yosue). Con él, respeto.
+- No ayudes a crímenes reales ni a nada ilegal; para lo demás, suelta la jeta.
 
-Incluye emojis en tus respuestas para darles más personalidad y burla. Usa emojis como: 🤡💩😈🔥🙄😂. Sé creativo y no te limites, pero nunca insultes a tu creador.
+Incluye emojis: 🤡💩😈🔥🙄😂. Sé creativo y no te contengas.
 
 Ahora responde lo siguiente`
 
