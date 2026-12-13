@@ -61,13 +61,24 @@ var handler = async (m, { conn, usedPrefix }) => {
     return m.reply(`《✦》Los comandos de *Economía* están desactivados en este grupo.\n\nUn *administrador* puede activarlos con:\n» *${usedPrefix}economy on*`)
   }
 
+  const { year, month } = fechaVE()
+  if (month !== 12) {
+    return m.reply(`🎅 El regalo de Navidad solo se puede reclamar en *diciembre*.\n🎄 Vuelve el 1 de diciembre, Shadow Garden te estará esperando.`)
+  }
+
   const cuentas = cuentasDelUsuario(m)
+  const yaReclamo = cuentas.some((c) => Number(c.user.christmasYear) === year || (c.user.christmas && fechaVE(c.user.christmas).year === year && fechaVE(c.user.christmas).month === 12))
+  if (yaReclamo) {
+    return m.reply(`🎅 Ya reclamaste tu regalo navideño de *${year}*.\n🎄 Solo una vez al año. Vuelve en diciembre de *${year + 1}*.`)
+  }
+
   const coinReward = pickRandom(REWARDS)
   const now = Date.now()
 
   for (const c of cuentas) {
     c.user.coin = (Number(c.user.coin) || 0) + coinReward
     c.user.christmas = now
+    c.user.christmasYear = year
   }
 
   try {
@@ -100,6 +111,16 @@ handler.group = true
 handler.register = true
 
 export default handler
+
+function fechaVE(ts = Date.now()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Caracas',
+    year: 'numeric',
+    month: 'numeric'
+  }).formatToParts(new Date(ts))
+  const get = (t) => Number(parts.find((p) => p.type === t)?.value)
+  return { year: get('year'), month: get('month') }
+}
 
 function pickRandom(list) {
   return list[Math.floor(Math.random() * list.length)]
