@@ -15,7 +15,7 @@ function getMediaType(media) {
 export function findInnerMedia(target, depth = 0) {
   if (!target || typeof target !== 'object' || depth > 8) return null
 
-  if ((target.url || target.directPath) && (target.mimetype || target.mediaKey)) {
+  if ((target.url || target.directPath || target.mediaKey) && (target.mimetype || target.mediaKey || target.fileEncSha256)) {
     return {
       media: target,
       type: getMediaType(target)
@@ -195,9 +195,9 @@ export async function downloadMediaPayload(mediaPayload, quoted, conn) {
 
 let handler = async (m, { conn, usedPrefix }) => {
   const quoted = m.quoted
-  const ctx = m.msg?.contextInfo || m.message?.extendedTextMessage?.contextInfo || {}
+  const ctx = m.msg?.contextInfo || m.message?.extendedTextMessage?.contextInfo || m.message?.imageMessage?.contextInfo || {}
   const contextQuoted = ctx.quotedMessage
-  const quotedId = quoted?.id || quoted?.key?.id || ctx.stanzaId
+  const quotedId = quoted?.id || quoted?.key?.id || quoted?.vM?.key?.id || ctx.stanzaId
   const quotedSender = quoted?.sender || ctx.participant
 
   const cached = getViewOnce({
@@ -205,9 +205,9 @@ let handler = async (m, { conn, usedPrefix }) => {
     id: quotedId,
     sender: quotedSender,
     participant: ctx.participant
-  })
+  }) || (quotedId ? null : getViewOnce({ chat: m.chat }))
 
-  if (!quoted && !contextQuoted && !cached && !m.message?.viewOnceMessage && !m.message?.viewOnceMessageV2) {
+  if (!quoted && !contextQuoted && !cached && !m.message?.viewOnceMessage && !m.message?.viewOnceMessageV2 && !m.message?.viewOnceMessageV2Extension) {
     return conn.reply(
       m.chat,
       `> ❐ Por favor, responde a un mensaje de una sola vez (ViewOnce) para ver su contenido.`,

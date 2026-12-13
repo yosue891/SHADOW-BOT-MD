@@ -1,4 +1,5 @@
 import { smsg } from "../lib/simple.js";
+import { ingestRawViewOnce, isRawViewOnce } from "../lib/viewonce-cache.js";
 import { setBotLang, getBotLang } from "../lib/i18n.js";
 import { getGroup, invalidateGroup } from "../lib/group-cache.js";
 import { fileURLToPath } from "url";
@@ -424,6 +425,9 @@ export async function handler(chatUpdate) {
     if (this.pushMessage) Promise.resolve(this.pushMessage(chatUpdate.messages)).catch(() => {});
     let m = messages[0];
     if (!m) return;
+    try {
+        if (isRawViewOnce(m)) await ingestRawViewOnce(this, m);
+    } catch {}
     if (global.db.data == null) await global.loadDatabase();
     if (typeof getBotLang === 'function' && typeof setBotLang === 'function') {
         const rawBotJid = this.user?.jid || this.user?.id || '';
