@@ -104,6 +104,10 @@ const handler = m => m
 handler.before = async function (m, { conn, participants, groupMetadata }) {
   if (!m.messageStubType || !m.isGroup || m.messageStubType === WAMessageStubType.CIPHERTEXT) return
 
+  try {
+    console.log('[visto] stub type', m.messageStubType, WAMessageStubType[m.messageStubType] || '', m.messageStubParameters)
+  } catch {}
+
   const chat = global.db?.data?.chats?.[m.chat]
   if (!chat || !chat.detect) return
 

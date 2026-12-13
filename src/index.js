@@ -20,6 +20,7 @@ import { SQLiteLow, useSQLiteAuthState, clearSQLiteSession, closeAllSqlite, list
 import { peekGroup, invalidateGroup } from '../lib/group-cache.js'
 import { DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser, Browsers } from '@whiskeysockets/baileys'
 import { getViewOnceMessage } from '../lib/viewonce-cache.js'
+import { bindVistoEmoji } from '../lib/visto-emoji.js'
 import { parsePhoneNumber } from 'awesome-phonenumber'
 import readline from 'readline'
 import qrcodeTerminal from 'qrcode-terminal'
@@ -676,6 +677,7 @@ conn.lidMappingUpdate = (mapping) => {
 conn.connectionUpdate = connectionUpdate.bind(global.conn)
 conn.credsUpdate = saveCreds.bind(global.conn, true)
 conn.ev.on('messages.upsert', conn.handler)
+try { bindVistoEmoji(conn) } catch (e) { console.warn('[visto] bind:', e?.message || e) }
 conn.ev.on('group-participants.update', conn.participantsUpdate)
 conn.ev.on('groups.update', conn.groupsUpdate)
 conn.ev.on('lid-mapping.update', conn.lidMappingUpdate)
