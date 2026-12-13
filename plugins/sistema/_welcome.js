@@ -64,12 +64,20 @@ function extractUserId(rawUser, groupMetadata) {
   return id.includes('@') ? id : `${id}@s.whatsapp.net`
 }
 
+function limpiaNombre(n) {
+  let s = String(n || '').trim()
+  s = s.replace(/^~+\s*/, '').replace(/^@+/, '')
+  if (s.includes('@')) s = s.split('@')[0]
+  return s.trim()
+}
+
 function nombreFeo(n) {
-  const s = String(n || '').trim()
+  const s = limpiaNombre(n)
   if (!s) return true
-  if (s.includes('@')) return true
   const d = s.replace(/\D/g, '')
-  if (d.length >= 8 && d === s.replace(/[\s+\-()]/g, '')) return true
+  const compact = s.replace(/[\s+\-()]/g, '')
+  if (d.length >= 6 && d === compact) return true
+  if (/^\+?\d[\d\s\-()]{6,}$/.test(s)) return true
   return false
 }
 
@@ -84,20 +92,22 @@ async function nombreVisible(conn, userId, groupMetadata, extra = '') {
     extra,
     p?.name, p?.notify, p?.verifiedName, p?.pushName,
     global.db?.data?.users?.[userId]?.name,
-    d && global.db?.data?.users?.[`${d}@s.whatsapp.net`]?.name
+    d && global.db?.data?.users?.[`${d}@s.whatsapp.net`]?.name,
+    d && global.db?.data?.users?.[`${d}@lid`]?.name
   ]
   if (conn) {
-    try { candidatos.push(await conn.getName(userId)) } catch {}
-    if (conn.chats?.[userId]?.name) candidatos.push(conn.chats[userId].name)
-    const lid = p?.lid
-    if (lid) {
-      try { candidatos.push(await conn.getName(lid)) } catch {}
+    const jids = [userId, p?.id, p?.jid, p?.lid, d && `${d}@s.whatsapp.net`, d && `${d}@lid`].filter(Boolean)
+    for (const j of jids) {
+      try { candidatos.push(await conn.getName(j)) } catch {}
+      if (conn.chats?.[j]?.name) candidatos.push(conn.chats[j].name)
+      if (conn.chats?.[j]?.notify) candidatos.push(conn.chats[j].notify)
     }
   }
   for (const c of candidatos) {
-    if (!nombreFeo(c)) return String(c).trim()
+    const limpio = limpiaNombre(c)
+    if (limpio && !nombreFeo(limpio)) return limpio
   }
-  return extra && !nombreFeo(extra) ? extra : 'Alguien'
+  return 'Alguien'
 }
 
 export async function generarBienvenida({ conn, userId, groupMetadata, chat, displayName }) {
