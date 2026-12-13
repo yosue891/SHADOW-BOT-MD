@@ -1,5 +1,4 @@
 const REWARDS = [10000, 15000, 20000, 25000]
-const COOLDOWN = 30 * 24 * 60 * 60 * 1000
 
 function digitsOf(jid = '') {
   return String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, '')
@@ -63,17 +62,8 @@ var handler = async (m, { conn, usedPrefix }) => {
   }
 
   const cuentas = cuentasDelUsuario(m)
-  const principal = cuentas.find((c) => c.jid === normJid(m.sender)) || cuentas[0]
-  const user = principal.user
-  const now = Date.now()
-  user.christmas = Number(user.christmas) || 0
-  const timeRemaining = user.christmas + COOLDOWN - now
-
-  if (user.christmas && timeRemaining > 0) {
-    return m.reply(`🎅 Ya reclamaste tu regalo navideño este mes. Vuelve en:\n *${msToTime(timeRemaining)}* 🎄`)
-  }
-
   const coinReward = pickRandom(REWARDS)
+  const now = Date.now()
 
   for (const c of cuentas) {
     c.user.coin = (Number(c.user.coin) || 0) + coinReward
@@ -113,11 +103,4 @@ export default handler
 
 function pickRandom(list) {
   return list[Math.floor(Math.random() * list.length)]
-}
-
-function msToTime(duration) {
-  var days = Math.floor(duration / (1000 * 60 * 60 * 24))
-  var hours = Math.floor((duration % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
-  var minutes = Math.floor((duration % (1000 * 60 * 60)) / (1000 * 60))
-  return `${days} días ${hours} horas ${minutes} minutos`
 }
