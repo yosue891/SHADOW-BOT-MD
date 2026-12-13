@@ -78,13 +78,30 @@ function elegirEnlace(apk) {
   return candidatos.map(u => String(u || "")).find(u => /^https?:\/\//i.test(u) && !u.includes(NEXORA_API_KEY))
 }
 
+function infoApk(apk) {
+  let info = `📲 *APK MOD*\n\n📌 *Nombre:* ${String(apk.title).trim()}`
+  if (apk.version) info += `\n🏷️ *Versión:* ${apk.version}`
+  if (apk.size) info += `\n📦 *Tamaño:* ${apk.size}`
+  return info
+}
+
+// Aviso del grupo: mismos datos e imagen, sin botón ni enlace
+async function avisarGrupo(conn, m, apk) {
+  const texto = `${infoApk(apk)}\n\n📩 _Te envié el enlace al privado. Tienes 1 minuto._`
+  if (apk.icon) {
+    try {
+      return await conn.sendMessage(m.chat, { image: { url: apk.icon }, caption: texto }, { quoted: m })
+    } catch (e) {
+      console.warn("[APKMOD] No se pudo enviar la imagen al grupo:", e?.message)
+    }
+  }
+  return conn.sendMessage(m.chat, { text: texto }, { quoted: m })
+}
+
 async function enviarBoton(conn, jid, apk, url) {
   const nombre = String(apk.title).trim()
 
-  let texto = `📲 *APK MOD*\n\n📌 *Nombre:* ${nombre}`
-  if (apk.version) texto += `\n🏷️ *Versión:* ${apk.version}`
-  if (apk.size) texto += `\n📦 *Tamaño:* ${apk.size}`
-  texto += `\n\n⏱️ _Este mensaje se eliminará en 1 minuto._`
+  const texto = `${infoApk(apk)}\n\n⏱️ _Este mensaje se eliminará en 1 minuto._`
 
   let header = { hasMediaAttachment: false }
   if (apk.icon) {
@@ -165,7 +182,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     const privado = m.sender.replace(/:\d+(?=@)/, "")
     await enviarBoton(conn, privado, apk, url)
 
-    if (m.chat !== privado) await m.reply("📩 Te envié el enlace al privado. Tienes 1 minuto.")
+    if (m.chat !== privado) await avisarGrupo(conn, m, apk)
     try { await m.react("✅") } catch {}
   } catch (e) {
     console.error("[APKMOD error]", e)
