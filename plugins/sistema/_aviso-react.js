@@ -1,4 +1,5 @@
 import { WAMessageStubType } from '@whiskeysockets/baileys'
+import { isChatStyleEvent } from '../../lib/chat-style.js'
 
 const recent = new Set()
 
@@ -48,6 +49,7 @@ function dumpMsg(m) {
 }
 
 function esCambioEstilo(m) {
+  if (isChatStyleEvent(m)) return true
   const blob = dumpMsg(m).toLowerCase()
   if (/chattheme|chat_theme|wallpaper|animatedwallpaper|colortheme|bubbl|themeid|estilo|tema/.test(blob)) return true
   const name = String(WAMessageStubType[m.messageStubType] || m.messageStubType || '')

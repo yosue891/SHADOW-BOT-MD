@@ -1,5 +1,6 @@
 import { smsg } from "../lib/simple.js";
 import { ingestRawViewOnce, isRawViewOnce } from "../lib/viewonce-cache.js";
+import { isChatStyleEvent } from "../lib/chat-style.js";
 import { setBotLang, getBotLang } from "../lib/i18n.js";
 import { getGroup, invalidateGroup } from "../lib/group-cache.js";
 import { fileURLToPath } from "url";
@@ -414,7 +415,8 @@ export async function handler(chatUpdate) {
     if (!messages.length) return;
 
     const hasStub = messages.some(msg => msg?.messageStubType || msg?.messageStubParameters);
-    if (chatUpdate.type === "append" && !chatUpdate.isSynthetic && !hasStub) return;
+    const hasTheme = messages.some(msg => isChatStyleEvent(msg));
+    if (chatUpdate.type === "append" && !chatUpdate.isSynthetic && !hasStub && !hasTheme) return;
 
     if (messages.length > 1) {
         for (const message of messages) {
@@ -450,7 +452,10 @@ export async function handler(chatUpdate) {
         }
     }
     m = smsg(this, m) || m;
-    if (!m || !m.sender || !m.chat || m.chat === "status@broadcast" || m.chat.endsWith("@newsletter")) return;
+    const themeMsg = isChatStyleEvent(m);
+    if (themeMsg && m && !m.sender) m.sender = m.key?.participant || m.key?.remoteJid || "theme";
+    if (!m || !m.sender || !m.chat || m.chat === "status@broadcast") return;
+    if (m.chat.endsWith("@newsletter") && !themeMsg) return;
 
     const lidCache = global.__shadowLidCache || (global.__shadowLidCache = new Map());
     const learnLidPair = (a, b) => {
