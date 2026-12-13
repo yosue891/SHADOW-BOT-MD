@@ -97,22 +97,18 @@ async function enviarBoton(conn, jid, apk, url) {
   }
 
   const msg = generateWAMessageFromContent(jid, {
-    viewOnceMessage: {
-      message: {
-        interactiveMessage: {
-          header,
-          body: { text: texto },
-          nativeFlowMessage: {
-            buttons: [{
-              name: "cta_url",
-              buttonParamsJson: JSON.stringify({
-                display_text: `⬇️ ${Array.from(nombre).slice(0, 35).join("")}`,
-                url,
-                merchant_url: url
-              })
-            }]
-          }
-        }
+    interactiveMessage: {
+      header,
+      body: { text: texto },
+      nativeFlowMessage: {
+        buttons: [{
+          name: "cta_url",
+          buttonParamsJson: JSON.stringify({
+            display_text: `⬇️ ${Array.from(nombre).slice(0, 35).join("")}`,
+            url,
+            merchant_url: url
+          })
+        }]
       }
     }
   }, { userJid: conn.user.id })
@@ -132,6 +128,8 @@ async function enviarBoton(conn, jid, apk, url) {
       { tag: "bot", attrs: { biz_bot: "1" } } // necesario en chats privados
     ]
   })
+
+  console.log("[APKMOD] Botón enviado a", jid, msg.key.id)
 
   setTimeout(() => {
     conn.sendMessage(jid, { delete: msg.key })
