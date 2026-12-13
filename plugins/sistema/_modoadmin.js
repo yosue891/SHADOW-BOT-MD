@@ -1,16 +1,11 @@
-export async function before(m, { conn, isAdmin, isMods, isROwner }) {
-  if (!m.isGroup) return
-  if (!m || !m.text) return
-
-  const chat = global.db.data.chats[m.chat] || {}
-
-  if (chat.modoadmin) {
-    if (!isAdmin && !isMods && !isROwner) {
-      m.text = ''
-      return true
-    }
-  }
-  return false
+export async function before(m, { isAdmin, isMods, isROwner, isOwner }) {
+  if (!m.isGroup || !m?.text) return false
+  const chat = global.db?.data?.chats?.[m.chat] || {}
+  const on = chat.modoadmin === true || chat.modoadmin === 'on' || chat.soloadmin === true
+  if (!on) return false
+  if (m.fromMe || isAdmin || isMods || isROwner || isOwner) return false
+  m.text = ''
+  return true
 }
 
 export async function modoadmin(m, { args }) {

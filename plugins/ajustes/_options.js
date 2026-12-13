@@ -101,6 +101,8 @@ const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin, i
         }
       }
       chat.modoadmin = isEnable
+      chat.soloadmin = isEnable
+      try { if (typeof global.db.write === 'function') await global.db.write() } catch {}
       break
 
     case 'antispam':

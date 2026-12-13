@@ -626,8 +626,20 @@ export async function handler(chatUpdate) {
     let isAdmin = isAdminParticipant(userGroup);
     let isBotAdmin = isAdminParticipant(botGroup);
 
-    if (m.isGroup && chat.modoadmin && !m.messageStubType && !isOwner && !isAdmin && !isMods && !isROwner) {
-        return;
+    const liveChat = global.db?.data?.chats?.[m.chat] || chat;
+    const modoAdminOn = liveChat?.modoadmin === true || liveChat?.modoadmin === 1 || liveChat?.modoadmin === "on" || liveChat?.modoadmin === "true" || liveChat?.soloadmin === true;
+    if (m.isGroup && modoAdminOn && !m.messageStubType && !m.fromMe && !isOwner && !isMods && !isROwner) {
+        if (!isAdmin) {
+            for (const p of participants || []) {
+                if (!isAdminParticipant(p)) continue;
+                if (participantIds(p).some(id => senderCandidates.some(s => sameIdentity(id, s, this)))) {
+                    isAdmin = true;
+                    userGroup = p;
+                    break;
+                }
+            }
+        }
+        if (!isAdmin) return;
     }
 
     const index = getPluginIndex();
@@ -740,7 +752,7 @@ export async function handler(chatUpdate) {
             }
         }
 
-        if (chat.modoadmin && !isOwner && m.isGroup && !isAdmin && (plugin.botAdmin || plugin.admin || plugin.group)) return;
+        if ((liveChat?.modoadmin === true || liveChat?.modoadmin === "on" || liveChat?.soloadmin === true) && !isOwner && !isROwner && !isMods && m.isGroup && !isAdmin && !m.fromMe) return;
 
         if (plugin.rowner && !isROwner) { await global.dfail("rowner", m, this); continue; }
         if (plugin.owner && !isOwner) { await global.dfail("owner", m, this); continue; }
