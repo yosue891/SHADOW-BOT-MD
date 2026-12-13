@@ -54,17 +54,34 @@ async function fetchApkMod(query) {
 
   if (!item || typeof item !== "object") throw new Error("La API no devolvió resultados.")
 
-  const download = pick(item, ["download", "downloadUrl", "download_url", "downloadURL", "dl", "link", "url"])
+  const download = pick(item, ["descarga", "download", "downloadUrl", "download_url", "downloadURL", "dl", "link", "url"])
   if (!download) throw new Error("La API no devolvió un enlace de descarga.")
 
   return {
     download: String(download),
-    title: pick(item, ["title", "name", "app", "appName"]) || query,
+    title: pick(item, ["nombre", "title", "name", "app", "appName"]) || query,
     version: pick(item, ["version", "ver"]),
-    size: pick(item, ["size", "filesize", "fileSize"]),
+    size: pick(item, ["tamano", "tamaño", "size", "filesize", "fileSize"]),
     developer: pick(item, ["developer", "author", "dev"]),
-    mod: pick(item, ["mod", "modInfo", "mod_info", "description"]),
-    icon: pick(item, ["icon", "thumbnail", "image", "thumb"])
+    mod: pick(item, ["mod", "modInfo", "mod_info", "resumen", "description"]),
+    requisitos: pick(item, ["requisitos", "requirements"]),
+    pagina: pick(item, ["pagina", "page"]),
+    icon: pick(item, ["icono", "icon", "thumbnail", "image", "thumb"])
+  }
+}
+
+async function isDirectFile(url) {
+  try {
+    const r = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(20000)
+    })
+    const ct = (r.headers.get("content-type") || "").toLowerCase()
+    try { await r.body?.cancel() } catch {}
+    return r.ok && !ct.includes("text/html")
+  } catch {
+    return false
   }
 }
 
@@ -108,6 +125,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     info += `📌 *Nombre:* ${apk.title}\n`
     if (apk.version) info += `🏷️ *Versión:* ${apk.version}\n`
     if (apk.size) info += `📦 *Tamaño:* ${apk.size}\n`
+    if (apk.requisitos) info += `📱 *Requisitos:* ${apk.requisitos}\n`
     if (apk.developer) info += `👤 *Desarrollador:* ${apk.developer}\n`
     if (apk.mod) info += `🛠️ *Mod:* ${String(apk.mod).slice(0, 200)}\n`
     info += `\n⏳ _Enviando archivo, por favor espera..._`
@@ -123,6 +141,16 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     }
     if (!sentInfo) {
       await conn.sendMessage(m.chat, { text: info }, { quoted: m })
+    }
+
+    if (!(await isDirectFile(apk.download))) {
+      await conn.sendMessage(
+        m.chat,
+        { text: `🔗 *Enlace de descarga:*\n${apk.download}\n\n> _La web no entrega el APK directo, ábrelo en tu navegador._` },
+        { quoted: m }
+      )
+      try { await m.react("✅") } catch {}
+      return
     }
 
     const fileName = `${cleanName(apk.title)}${apk.version ? `_${cleanName(apk.version)}` : ""}.apk`
