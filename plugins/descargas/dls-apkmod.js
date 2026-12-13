@@ -35,7 +35,11 @@ async function fetchApkMod(query) {
   const json = await res.json()
   const data = json?.data ?? json?.result ?? json
   const items = (Array.isArray(data) ? data : [data]).filter(i => i && typeof i === "object")
-  const item = items.find(i => i.comando || i.archivo) || items[0]
+  // Prefiere el nombre que coincida con la búsqueda; si no, respeta el primer resultado de la API
+  const limpiar = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
+  const buscado = limpiar(query)
+  const nombreDe = i => limpiar(pick(i, ["nombre", "title", "name", "app", "appName"]))
+  const item = items.find(i => nombreDe(i) === buscado) || items[0]
   if (!item) throw new Error("La API no devolvió resultados.")
 
   return {
