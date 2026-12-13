@@ -608,7 +608,7 @@ export async function handler(chatUpdate) {
     if (!m.fromMe && !isMods && settings.self) return;
     if (!m.fromMe && !isMods && settings.gponly && !m.chat.endsWith("g.us") && !/code|p|ping|qr|estado|status|infobot|botinfo|report|reportar|invite|join|logout|suggest|help|menu/gim.test(m.text)) return;
     if (opts["swonly"] && m.chat !== "status@broadcast") return;
-    if (m.isBaileys) return;
+    if (m.isBaileys && !themeMsg) return;
 
     if (chat.primaryBot && !isCurrentBotPrimary(chat.primaryBot, this)) {
         const primaryConn = findPrimaryBotSocket(chat.primaryBot);
