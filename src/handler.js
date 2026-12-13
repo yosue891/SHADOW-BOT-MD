@@ -2,6 +2,7 @@ import { smsg } from "../lib/simple.js";
 import { ingestRawViewOnce, isRawViewOnce } from "../lib/viewonce-cache.js";
 import { isChatStyleEvent } from "../lib/chat-style.js";
 import { rememberName, nombreFeo } from "../lib/nombres.js";
+import { mejorComando, enviarDidYouMean } from "../lib/didyoumean.js";
 import { setBotLang, getBotLang } from "../lib/i18n.js";
 import { getGroup, invalidateGroup } from "../lib/group-cache.js";
 import { fileURLToPath } from "url";
@@ -729,6 +730,7 @@ export async function handler(chatUpdate) {
         candidates.push({ entry, match, usedPrefix: up, noPrefix, command: cmd, args, text: args.join(" ") });
     }
 
+    let comandoEjecutado = false;
     for (const item of candidates) {
         const { entry, match, noPrefix, command, args, text } = item;
         usedPrefix = item.usedPrefix;
@@ -845,6 +847,7 @@ export async function handler(chatUpdate) {
                 await plugin.after.call(this, m, pluginCtx);
             }
             user.commands = (user.commands || 0) + 1;
+            comandoEjecutado = true;
         } catch (err) {
             m.error = err;
             console.error(err);
@@ -859,6 +862,24 @@ export async function handler(chatUpdate) {
             }
         }
         break;
+    }
+
+    if (!comandoEjecutado && defaultUsedPrefix && m.isGroup !== undefined) {
+        const raw = String(m.text || "").trim();
+        const soloPuntos = /^[.\-#!\/]+$/.test(raw);
+        const noPrefixTry = defaultUsedPrefix ? raw.replace(defaultUsedPrefix, "") : raw;
+        const escrito = (noPrefixTry.trim().split(/\s+/)[0] || "").toLowerCase();
+        if (!soloPuntos && escrito.length >= 2 && /^[a-z0-9áéíóúüñ_-]+$/i.test(escrito)) {
+            const lista = [...index.exactCommands.keys()];
+            const sugerido = mejorComando(escrito, lista);
+            if (sugerido) {
+                try {
+                    await enviarDidYouMean(this, m, { usedPrefix: defaultUsedPrefix, escrito, sugerido });
+                } catch (e) {
+                    console.warn("[didyoumean]", e?.message || e);
+                }
+            }
+        }
     }
 
     if (m.sender && user) user.exp += m.exp;
