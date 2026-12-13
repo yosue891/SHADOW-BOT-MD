@@ -1,5 +1,7 @@
 import { WAMessageStubType } from '@whiskeysockets/baileys'
 
+const recent = new Set()
+
 const EMOJIS = {
   21: ['✏️', '📝', '🏷️'],
   22: ['🖼️', '📸', '🌸'],
@@ -14,6 +16,8 @@ const EMOJIS = {
   32: ['👋', '🥀', '💔', '🕊️'],
   71: ['✅', '🤝', '🌟']
 }
+
+const ESTILO = ['🎨', '🌈', '🎭', '🖌️', '✨']
 
 const POR_NOMBRE = {
   GROUP_CHANGE_SUBJECT: '✏️',
@@ -35,7 +39,27 @@ function pick(list) {
   return arr[Math.floor(Math.random() * arr.length)]
 }
 
-function emojiPara(stub) {
+function dumpMsg(m) {
+  try {
+    return JSON.stringify(m.message || {}).slice(0, 800)
+  } catch {
+    return ''
+  }
+}
+
+function esCambioEstilo(m) {
+  const blob = dumpMsg(m).toLowerCase()
+  if (/chattheme|chat_theme|wallpaper|animatedwallpaper|colortheme|bubbl|themeid|estilo|tema/.test(blob)) return true
+  const name = String(WAMessageStubType[m.messageStubType] || m.messageStubType || '')
+  if (/THEME|WALLPAPER|STYLE|COLOR|BUBBLE|FONDO|ESTILO/i.test(name)) return true
+  const params = (m.messageStubParameters || []).join(' ')
+  if (/estilo|tema|wallpaper|fondo|theme|color/i.test(params)) return true
+  return false
+}
+
+function emojiPara(m) {
+  if (esCambioEstilo(m)) return pick(ESTILO)
+  const stub = m.messageStubType
   const n = Number(stub)
   if (EMOJIS[n]) return pick(EMOJIS[n])
   const name = typeof stub === 'string' ? stub : (WAMessageStubType[stub] || '')
@@ -48,12 +72,53 @@ function emojiPara(stub) {
   if (/ANNOUNCE|LOCK/i.test(name)) return '📣'
   if (/SUBJECT|TITLE/i.test(name)) return '✏️'
   if (/ICON|PHOTO/i.test(name)) return '🖼️'
-  return pick(['👀', '💬', '📌', '⚡'])
+  if (stub) return pick(['👀', '💬', '📌', '⚡'])
+  return pick(ESTILO)
 }
 
-const handler = (m) => m
-handler.before = async function (m, { conn }) {
-  if (!m?.isGroup || !m.messageStubType || !m.key) return
+function yaReacciono(id) {
+  if (!id) return false
+  if (recent.has(id)) return true
+  recent.add(id)
+  if (recent.size > 400) {
+    const first = recent.values().next().value
+    recent.delete(first)
+  }
+  return false
+}
+
+async function reaccionar(conn, m, emoji) {
+  if (!conn || !m?.key || !emoji) return
+  const id = m.key.id
+  if (yaReacciono(id)) return
+  try {
+    await conn.sendMessage(m.chat, { react: { text: emoji, key: m.key } })
+    return
+  } catch {}
+  try {
+    await conn.relayMessage(
+      m.chat,
+      {
+        reactionMessage: {
+          key: m.key,
+          text: emoji,
+          senderTimestampMs: Date.now().toString()
+        }
+      },
+      { messageId: conn.generateMessageTag?.() }
+    )
+  } catch (e) {
+    console.warn('[aviso-react]', e?.message || e)
+  }
+}
+
+function esChatGrupo(m) {
+  const jid = m.chat || m.key?.remoteJid || ''
+  return m.isGroup || String(jid).endsWith('@g.us') || String(jid).includes('@newsletter')
+}
+
+async function procesar(m, conn) {
+  if (!m?.key || !esChatGrupo(m)) return
   if (m.messageStubType === WAMessageStubType.CIPHERTEXT || m.messageStubType === 2) return
 
   const chat = global.db?.data?.chats?.[m.chat]
@@ -64,33 +129,25 @@ handler.before = async function (m, { conn }) {
     if (primaryNum && botNum && primaryNum !== botNum) return
   }
 
-  const emoji = emojiPara(m.messageStubType)
-  if (!emoji) return
-
-  try {
-    await conn.sendMessage(m.chat, {
-      react: {
-        text: emoji,
-        key: m.key
-      }
-    })
-  } catch {
-    try {
-      await conn.relayMessage(
-        m.chat,
-        {
-          reactionMessage: {
-            key: m.key,
-            text: emoji,
-            senderTimestampMs: Date.now().toString()
-          }
-        },
-        { messageId: conn.generateMessageTag?.() }
-      )
-    } catch (e) {
-      console.warn('[aviso-react]', e?.message || e)
-    }
+  const hayStub = Boolean(m.messageStubType)
+  const hayEstilo = esCambioEstilo(m)
+  const proto = m.message?.protocolMessage
+  if (!hayStub && !hayEstilo && !proto) return
+  if (proto && !hayEstilo && !hayStub) {
+    const t = Number(proto.type)
+    if (t === 0 || t === 7 || t === 14) return
   }
+
+  const emoji = emojiPara(m)
+  await reaccionar(conn, m, emoji)
+}
+
+const handler = (m) => m
+handler.before = async function (m, { conn }) {
+  await procesar(m, conn || this)
+}
+handler.all = async function (m, { conn } = {}) {
+  await procesar(m, conn || this)
 }
 
 export default handler
