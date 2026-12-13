@@ -2,8 +2,6 @@ const NEXORA_BASE_URL = "https://nexora-api-by-leo.vercel.app"
 const NEXORA_APKMOD_PATH = "/api/descargas/apkmod"
 const NEXORA_API_KEY = "owner_JXDg7IqHr2vkuIukTPIvipcF4lEPRCPg" // <- pon tu apikey aquí
 
-const MAX_SIZE_MB = 300
-
 function cleanName(name) {
   const cleaned = String(name || "app").replace(/[^\w\s._-]/gi, "").trim()
   return (cleaned || "app").substring(0, 70)
@@ -15,18 +13,6 @@ function pick(obj, keys) {
     if (v !== undefined && v !== null && v !== "") return v
   }
   return null
-}
-
-function parseSizeToMB(size) {
-  if (!size) return null
-  if (typeof size === "number") return size / (1024 * 1024)
-  const m = String(size).match(/([\d.,]+)\s*(KB|MB|GB)/i)
-  if (!m) return null
-  const n = parseFloat(m[1].replace(",", "."))
-  const unit = m[2].toUpperCase()
-  if (unit === "GB") return n * 1024
-  if (unit === "MB") return n
-  return n / 1024
 }
 
 async function fetchApkMod(query) {
@@ -111,15 +97,6 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     try { await m.react("🔎") } catch {}
 
     const apk = await fetchApkMod(query)
-
-    const sizeMB = parseSizeToMB(apk.size)
-    if (sizeMB && sizeMB > MAX_SIZE_MB) {
-      try { await m.react("⚠️") } catch {}
-      return m.reply(
-        `⚠️ El archivo pesa *${apk.size}* y supera el límite de *${MAX_SIZE_MB} MB*.\n\n` +
-        `🔗 Descárgalo directo aquí:\n${apk.download}`
-      )
-    }
 
     let info = `📲 *APK MOD* 📲\n\n`
     info += `📌 *Nombre:* ${apk.title}\n`
