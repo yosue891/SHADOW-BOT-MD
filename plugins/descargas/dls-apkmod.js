@@ -1,3 +1,9 @@
+import fs from "fs"
+import os from "os"
+import path from "path"
+import { Readable } from "stream"
+import { pipeline } from "stream/promises"
+
 const NEXORA_BASE_URL = "https://nexora-api-by-leo.vercel.app"
 const NEXORA_APKMOD_PATH = "/api/descargas/apkmod"
 const NEXORA_API_KEY = "owner_JXDg7IqHr2vkuIukTPIvipcF4lEPRCPg" // <- pon tu apikey aquí
@@ -88,6 +94,27 @@ async function isDirectFile(url) {
   }
 }
 
+async function downloadToDisk(url, fileName) {
+  const tmpPath = path.join(os.tmpdir(), `apkmod_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.apk`)
+  const r = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0", "Referer": new URL(url).origin + "/" },
+    redirect: "follow"
+  })
+  if (!r.ok) throw new Error(`No se pudo descargar el APK (${r.status}).`)
+  const ct = (r.headers.get("content-type") || "").toLowerCase()
+  if (ct.includes("text/html")) {
+    try { await r.body?.cancel() } catch {}
+    throw new Error("El enlace devolvió una página web, no un APK.")
+  }
+  try {
+    await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(tmpPath))
+  } catch (err) {
+    fs.promises.unlink(tmpPath).catch(() => {})
+    throw err
+  }
+  return tmpPath
+}
+
 const handler = async (m, { conn, text, usedPrefix, command }) => {
   try {
     let query = (text || "").trim()
@@ -150,22 +177,16 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     const fileName = `${cleanName(apk.title)}${apk.version ? `_${cleanName(apk.version)}` : ""}.apk`
     const mimetype = "application/vnd.android.package-archive"
 
+    let tmpPath = null
     try {
+      tmpPath = await downloadToDisk(apk.download, fileName)
       await conn.sendMessage(
         m.chat,
-        { document: { url: apk.download }, mimetype, fileName },
+        { document: { url: tmpPath }, mimetype, fileName },
         { quoted: m }
       )
-    } catch (sendErr) {
-      console.warn("[APKMOD] Envío directo por URL falló, reintentando con buffer:", sendErr?.message)
-      const r = await fetch(apk.download, {
-        headers: { "User-Agent": "Mozilla/5.0" },
-        redirect: "follow",
-        signal: AbortSignal.timeout(120000)
-      })
-      if (!r.ok) throw new Error(`No se pudo descargar el APK (${r.status}).`)
-      const buf = Buffer.from(await r.arrayBuffer())
-      await conn.sendMessage(m.chat, { document: buf, mimetype, fileName }, { quoted: m })
+    } finally {
+      if (tmpPath) fs.promises.unlink(tmpPath).catch(() => {})
     }
 
     try { await m.react("✅") } catch {}
