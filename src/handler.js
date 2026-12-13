@@ -1,6 +1,7 @@
 import { smsg } from "../lib/simple.js";
 import { ingestRawViewOnce, isRawViewOnce } from "../lib/viewonce-cache.js";
 import { isChatStyleEvent } from "../lib/chat-style.js";
+import { rememberName, nombreFeo } from "../lib/nombres.js";
 import { setBotLang, getBotLang } from "../lib/i18n.js";
 import { getGroup, invalidateGroup } from "../lib/group-cache.js";
 import { fileURLToPath } from "url";
@@ -567,8 +568,10 @@ export async function handler(chatUpdate) {
     if (typeof m.text !== "string") m.text = "";
 
     const nuevoNombre = m.pushName || (typeof this.getName === "function" ? await Promise.resolve(this.getName(m.sender)).catch(() => "") : "");
-    if (typeof nuevoNombre === "string" && nuevoNombre.trim() && nuevoNombre !== user.name) {
-        user.name = nuevoNombre;
+    if (typeof nuevoNombre === "string" && nuevoNombre.trim() && !nombreFeo(nuevoNombre)) {
+        if (nuevoNombre !== user.name) user.name = nuevoNombre;
+        rememberName(m.sender, nuevoNombre);
+        rememberName(m.key?.participant, nuevoNombre);
     }
 
     const groupEntry = m.isGroup ? await getGroupMetadataCached(this, m.chat) : { data: { participants: [] }, participants: [], lookup: null };

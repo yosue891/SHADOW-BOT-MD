@@ -3,6 +3,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { WAMessageStubType } from '@whiskeysockets/baileys'
 import { renderWelcomeCard, renderGoodbyeCard } from '../../lib/welcome-card.js'
+import { limpiaNombre, nombreFeo, rememberName, nombreCacheado } from '../../lib/nombres.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const canalId = global.channelRD?.id || '120363403739366547@newsletter'
@@ -64,23 +65,6 @@ function extractUserId(rawUser, groupMetadata) {
   return id.includes('@') ? id : `${id}@s.whatsapp.net`
 }
 
-function limpiaNombre(n) {
-  let s = String(n || '').trim()
-  s = s.replace(/^~+\s*/, '').replace(/^@+/, '')
-  if (s.includes('@')) s = s.split('@')[0]
-  return s.trim()
-}
-
-function nombreFeo(n) {
-  const s = limpiaNombre(n)
-  if (!s) return true
-  const d = s.replace(/\D/g, '')
-  const compact = s.replace(/[\s+\-()]/g, '')
-  if (d.length >= 6 && d === compact) return true
-  if (/^\+?\d[\d\s\-()]{6,}$/.test(s)) return true
-  return false
-}
-
 async function nombreVisible(conn, userId, groupMetadata, extra = '') {
   const parts = groupMetadata?.participants || []
   const d = String(userId || '').split('@')[0].replace(/\D/g, '')
@@ -90,6 +74,7 @@ async function nombreVisible(conn, userId, groupMetadata, extra = '') {
   })
   const candidatos = [
     extra,
+    nombreCacheado(userId),
     p?.name, p?.notify, p?.verifiedName, p?.pushName,
     global.db?.data?.users?.[userId]?.name,
     d && global.db?.data?.users?.[`${d}@s.whatsapp.net`]?.name,
@@ -98,16 +83,24 @@ async function nombreVisible(conn, userId, groupMetadata, extra = '') {
   if (conn) {
     const jids = [userId, p?.id, p?.jid, p?.lid, d && `${d}@s.whatsapp.net`, d && `${d}@lid`].filter(Boolean)
     for (const j of jids) {
+      candidatos.push(nombreCacheado(j))
       try { candidatos.push(await conn.getName(j)) } catch {}
       if (conn.chats?.[j]?.name) candidatos.push(conn.chats[j].name)
       if (conn.chats?.[j]?.notify) candidatos.push(conn.chats[j].notify)
+      if (conn.contacts?.[j]?.name) candidatos.push(conn.contacts[j].name)
+      if (conn.contacts?.[j]?.notify) candidatos.push(conn.contacts[j].notify)
     }
   }
   for (const c of candidatos) {
     const limpio = limpiaNombre(c)
-    if (limpio && !nombreFeo(limpio)) return limpio
+    if (limpio && !nombreFeo(limpio)) {
+      rememberName(userId, limpio)
+      return limpio
+    }
   }
-  return 'Alguien'
+  const ultimo = limpiaNombre(extra) || limpiaNombre(p?.notify) || limpiaNombre(p?.name)
+  if (ultimo && !nombreFeo(ultimo)) return ultimo
+  return nombreCacheado(userId) || extra || ''
 }
 
 export async function generarBienvenida({ conn, userId, groupMetadata, chat, displayName }) {
@@ -481,9 +474,9 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
     const nameCache = global.__shadowNameCache || (global.__shadowNameCache = new Map())
     const dUser = userId.split('@')[0].replace(/\D/g, '')
     const cachedName = nameCache.get(userId) || (dUser && nameCache.get(dUser)) || ''
-    const pushMaybe = (m.sender === userId || String(m.sender || '').includes(dUser)) ? m.pushName : ''
-    const displayName = await nombreVisible(conn, userId, groupMetadata, cachedName || pushMaybe)
-    if (displayName && displayName !== 'Alguien') {
+    const displayName = await nombreVisible(conn, userId, groupMetadata, cachedName || m.pushName || '')
+    if (displayName && !nombreFeo(displayName)) {
+      rememberName(userId, displayName)
       nameCache.set(userId, displayName)
       if (dUser) nameCache.set(dUser, displayName)
     }
