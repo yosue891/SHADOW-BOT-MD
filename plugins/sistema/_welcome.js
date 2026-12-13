@@ -100,6 +100,13 @@ async function nombreVisible(conn, userId, groupMetadata, extra = '') {
   }
   const ultimo = limpiaNombre(extra) || limpiaNombre(p?.notify) || limpiaNombre(p?.name)
   if (ultimo && !nombreFeo(ultimo)) return ultimo
+
+  const mapped = global.__shadowLidCache?.get(String(userId || '')) || ''
+  let num = String(p?.phoneNumber || '').replace(/\D/g, '')
+  if (!num && mapped.endsWith('@s.whatsapp.net')) num = mapped.split('@')[0].replace(/\D/g, '')
+  if (!num && String(userId).endsWith('@s.whatsapp.net')) num = d
+  if (!num) num = d
+  if (num) return `+${num}`
   return nombreCacheado(userId) || extra || ''
 }
 
