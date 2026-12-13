@@ -64,9 +64,44 @@ function extractUserId(rawUser, groupMetadata) {
   return id.includes('@') ? id : `${id}@s.whatsapp.net`
 }
 
-export async function generarBienvenida({ conn, userId, groupMetadata, chat }) {
-  const targetNumber = (userId || '').split('@')[0].split(':')[0].replace(/[^0-9]/g, '') || (userId || '').split('@')[0] || 'usuario'
-  const username = `@${targetNumber}`
+function nombreFeo(n) {
+  const s = String(n || '').trim()
+  if (!s) return true
+  if (s.includes('@')) return true
+  const d = s.replace(/\D/g, '')
+  if (d.length >= 8 && d === s.replace(/[\s+\-()]/g, '')) return true
+  return false
+}
+
+async function nombreVisible(conn, userId, groupMetadata, extra = '') {
+  const parts = groupMetadata?.participants || []
+  const d = String(userId || '').split('@')[0].replace(/\D/g, '')
+  const p = parts.find((x) => {
+    const ids = [x?.id, x?.jid, x?.lid, x?.phoneNumber].filter(Boolean).map(String)
+    return ids.some((j) => j === userId || j.split('@')[0] === String(userId).split('@')[0] || (d && j.replace(/\D/g, '') === d))
+  })
+  const candidatos = [
+    extra,
+    p?.name, p?.notify, p?.verifiedName, p?.pushName,
+    global.db?.data?.users?.[userId]?.name,
+    d && global.db?.data?.users?.[`${d}@s.whatsapp.net`]?.name
+  ]
+  if (conn) {
+    try { candidatos.push(await conn.getName(userId)) } catch {}
+    if (conn.chats?.[userId]?.name) candidatos.push(conn.chats[userId].name)
+    const lid = p?.lid
+    if (lid) {
+      try { candidatos.push(await conn.getName(lid)) } catch {}
+    }
+  }
+  for (const c of candidatos) {
+    if (!nombreFeo(c)) return String(c).trim()
+  }
+  return extra && !nombreFeo(extra) ? extra : 'Alguien'
+}
+
+export async function generarBienvenida({ conn, userId, groupMetadata, chat, displayName }) {
+  const username = displayName || await nombreVisible(conn, userId, groupMetadata)
   const groupName = groupMetadata?.subject || 'el Grupo'
 
   let profileUrl = null
@@ -132,9 +167,8 @@ export async function generarBienvenida({ conn, userId, groupMetadata, chat }) {
   return { imageSource, caption, mentions: [userId], hasCustom: hasCustomWelcome }
 }
 
-export async function generarDespedida({ conn, userId, groupMetadata, chat }) {
-  const targetNumber = (userId || '').split('@')[0].split(':')[0].replace(/[^0-9]/g, '') || (userId || '').split('@')[0] || 'usuario'
-  const username = `@${targetNumber}`
+export async function generarDespedida({ conn, userId, groupMetadata, chat, displayName }) {
+  const username = displayName || await nombreVisible(conn, userId, groupMetadata)
   const groupName = groupMetadata?.subject || 'el Grupo'
 
   let profileUrl = null
@@ -434,9 +468,19 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
       }
     }
 
+    const nameCache = global.__shadowNameCache || (global.__shadowNameCache = new Map())
+    const dUser = userId.split('@')[0].replace(/\D/g, '')
+    const cachedName = nameCache.get(userId) || (dUser && nameCache.get(dUser)) || ''
+    const pushMaybe = (m.sender === userId || String(m.sender || '').includes(dUser)) ? m.pushName : ''
+    const displayName = await nombreVisible(conn, userId, groupMetadata, cachedName || pushMaybe)
+    if (displayName && displayName !== 'Alguien') {
+      nameCache.set(userId, displayName)
+      if (dUser) nameCache.set(dUser, displayName)
+    }
+
     if (isAdd) {
       try {
-        const { imageSource, caption, mentions } = await generarBienvenida({ conn, userId, groupMetadata, chat })
+        const { imageSource, caption, mentions } = await generarBienvenida({ conn, userId, groupMetadata, chat, displayName })
         await sendWelcomeMessage({ imageSource, caption, mentions, isAddAction: true })
         console.log('[WELCOME] Bienvenida enviada con éxito a', userId)
         await sendWelcomeAudio(true)
@@ -445,7 +489,7 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
       }
     } else if (isRemove) {
       try {
-        const { imageSource, caption, mentions } = await generarDespedida({ conn, userId, groupMetadata, chat })
+        const { imageSource, caption, mentions } = await generarDespedida({ conn, userId, groupMetadata, chat, displayName })
         await sendWelcomeMessage({ imageSource, caption, mentions, isAddAction: false })
         console.log('[WELCOME] Despedida enviada con éxito a', userId)
         await sendWelcomeAudio(false)
