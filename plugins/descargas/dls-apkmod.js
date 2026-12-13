@@ -66,10 +66,9 @@ async function fetchApkMod(query) {
   if (!item || typeof item !== "object") throw new Error("La API no devolvió resultados.")
 
   const download = pick(item, ["descarga", "download", "downloadUrl", "download_url", "downloadURL", "dl", "link", "url", "archivo", "apk", "file"])
-  if (!download) throw new Error("La API no devolvió un enlace de descarga.")
 
   return {
-    download: String(download),
+    download: download ? String(download) : null,
     fallback: pick(item, ["archivo"]),
     resolved: Boolean(item.comando || item.archivo),
     enlaces: Array.isArray(item.enlaces) ? item.enlaces : [],
@@ -81,21 +80,6 @@ async function fetchApkMod(query) {
     requisitos: pick(item, ["requisitos", "requirements"]),
     pagina: pick(item, ["pagina", "page"]),
     icon: pick(item, ["icono", "icon", "thumbnail", "image", "thumb"])
-  }
-}
-
-async function isDirectFile(url) {
-  try {
-    const r = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(20000)
-    })
-    const ct = (r.headers.get("content-type") || "").toLowerCase()
-    try { await r.body?.cancel() } catch {}
-    return r.ok && !ct.includes("text/html")
-  } catch {
-    return false
   }
 }
 
@@ -169,18 +153,16 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
       await conn.sendMessage(m.chat, { text: info }, { quoted: m })
     }
 
-    if (!apk.direct && !(await isDirectFile(apk.download))) {
+    const sendLinkFallback = async (reason) => {
       const extra = (apk.enlaces || [])
         .filter(e => e?.url)
         .map(e => `• ${e.servidor || "Enlace"}: ${e.url}`)
         .join("\n")
       await conn.sendMessage(
         m.chat,
-        { text: `🔗 *Enlace de descarga:*\n${apk.download}\n${extra ? `\n*Otros enlaces:*\n${extra}\n` : ""}\n> _No hay enlace directo del archivo, ábrelo en tu navegador._` },
+        { text: `🔗 *Enlace de descarga:*\n${apk.download || apk.pagina || ""}\n${extra ? `\n*Otros enlaces:*\n${extra}\n` : ""}\n> _${reason}_` },
         { quoted: m }
       )
-      try { await m.react("✅") } catch {}
-      return
     }
 
     let ext = "apk"
@@ -191,22 +173,39 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     const fileName = `${cleanName(apk.title)}${apk.version ? `_${cleanName(apk.version)}` : ""}.${ext}`
     const mimetype = ext === "apk" ? "application/vnd.android.package-archive" : "application/octet-stream"
 
+    if (!apk.download) {
+      await sendLinkFallback("La API no encontró un enlace directo para esta app. Ábrelo en tu navegador.")
+      try { await m.react("⚠️") } catch {}
+      return
+    }
+
     let tmpPath = null
-    try {
+    let lastErr = null
+    for (const candidate of [apk.download, apk.fallback]) {
+      if (!candidate) continue
       try {
-        tmpPath = await downloadToDisk(apk.download, fileName)
+        tmpPath = await downloadToDisk(candidate, fileName)
+        break
       } catch (errDl) {
-        if (!apk.fallback || apk.fallback === apk.download) throw errDl
-        console.warn("[APKMOD] Descarga directa falló, probando archivo:", errDl?.message)
-        tmpPath = await downloadToDisk(apk.fallback, fileName)
+        lastErr = errDl
+        console.warn("[APKMOD] Descarga falló:", candidate, errDl?.message)
       }
+    }
+
+    if (!tmpPath) {
+      await sendLinkFallback(`No pude descargar el archivo (${lastErr?.message || "sin detalle"}). Ábrelo en tu navegador.`)
+      try { await m.react("⚠️") } catch {}
+      return
+    }
+
+    try {
       await conn.sendMessage(
         m.chat,
         { document: { url: tmpPath }, mimetype, fileName },
         { quoted: m }
       )
     } finally {
-      if (tmpPath) fs.promises.unlink(tmpPath).catch(() => {})
+      fs.promises.unlink(tmpPath).catch(() => {})
     }
 
     try { await m.react("✅") } catch {}
