@@ -276,7 +276,7 @@ async function sendPairingInteractiveImage(conn, chatId, { bodyText, code, image
       name: 'cta_copy',
       buttonParamsJson: JSON.stringify({
         display_text: 'Copiar Code',
-        copy_code: code || '',
+        copy_code: String(code || '').replace(/[^A-Za-z0-9]/g, ''),
         has_multiple_buttons: true
       })
     }
@@ -449,7 +449,9 @@ export async function MichiJadiBot(options) {
     printQRInTerminal: false,
     auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' })) },
     msgRetryCounterCache,
-    browser: (typeof Browsers?.android === 'function' ? Browsers.android('13') : ['Android', 'Chrome', '13.0.0']),
+    browser: (mcode || !state.creds.registered)
+      ? (typeof Browsers?.ubuntu === 'function' ? Browsers.ubuntu('Chrome') : ['Ubuntu', 'Chrome', '22.04.4'])
+      : (typeof Browsers?.android === 'function' ? Browsers.android('13') : ['Ubuntu', 'Chrome', '22.04.4']),
     ...(version ? { version } : {}),
     generateHighQualityLinkPreview: false,
     markOnlineOnConnect: false,
@@ -479,8 +481,11 @@ export async function MichiJadiBot(options) {
         (await resolveSenderToPhone(m?.key?.participant, m, conn)) ||
         (await resolveSenderToPhone(m?.participant, m, conn))
       if (!phoneNumber) throw new Error('No se pudo detectar el número del usuario para generar el código.')
+      if (!isValidRealPhone(phoneNumber)) throw new Error('Número inválido (parece LID). Usa: ' + (usedPrefix || '.') + 'code 58412XXXXXXX')
 
-      const secret = await sock.requestPairingCode(phoneNumber)
+      for (let w = 0; w < 20 && sock.ws?.readyState !== 1; w++) await new Promise(r => setTimeout(r, 250))
+      await new Promise(r => setTimeout(r, 800))
+      const secret = await sock.requestPairingCode(String(phoneNumber).replace(/\D/g, ''))
       const formattedSecret = secret.match(/.{1,4}/g)?.join('-') || secret
 
       const bodyText = `${rtx2}

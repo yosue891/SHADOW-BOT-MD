@@ -71,7 +71,7 @@ export async function ShadowJadiBot(options) {
         logger: pino({ level: "fatal" }),
         printQRInTerminal: false,
         auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, pino({level: 'silent'})) },
-        browser: (typeof Browsers?.android === 'function' ? Browsers.android('13') : ['Android', 'Chrome', '13.0.0']),
+        browser: (typeof Browsers?.ubuntu === 'function' ? Browsers.ubuntu('Chrome') : ['Ubuntu', 'Chrome', '22.04.4']),
         version: version,
         generateHighQualityLinkPreview: true
     }
@@ -83,7 +83,8 @@ export async function ShadowJadiBot(options) {
 
         if (qr) {
             try {
-                let phoneNumber = userJid.split('@')[0]
+                let phoneNumber = String(userJid.split('@')[0] || '').replace(/\D/g, '')
+                for (let w = 0; w < 20 && sock.ws?.readyState !== 1; w++) await new Promise(r => setTimeout(r, 250))
                 let rawCode = await sock.requestPairingCode(phoneNumber)
                 let formattedCode = rawCode.match(/.{1,4}/g)?.join("-")
 

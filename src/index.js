@@ -193,7 +193,9 @@ const connectionOptions = {
 logger: pino({ level: 'silent' }),
 printQRInTerminal: false,
 mobile: MethodMobile,
-browser: (typeof Browsers?.android === 'function' ? Browsers.android('13') : ['Android', 'Chrome', '13.0.0']),
+browser: (!state.creds.registered
+  ? (typeof Browsers?.ubuntu === 'function' ? Browsers.ubuntu('Chrome') : ['Ubuntu', 'Chrome', '22.04.4'])
+  : (typeof Browsers?.android === 'function' ? Browsers.android('13') : ['Ubuntu', 'Chrome', '22.04.4'])),
 ...(currentBaileysVersion ? { version: currentBaileysVersion } : {}),
 auth: {
 creds: state.creds,
@@ -247,7 +249,8 @@ console.log(chalk.cyanBright(`\n📱 Solicitando código de vinculación para +$
 for (let attempt = 0; attempt < 30; attempt++) {
 try {
  if (state.creds.registered || global.conn?.user?.id || global._pairingCodeIssued) return
-let codeBot = await global.conn.requestPairingCode(global._pairingNumber)
+for (let w = 0; w < 20 && global.conn?.ws?.readyState !== 1; w++) await delay(250)
+let codeBot = await global.conn.requestPairingCode(String(global._pairingNumber).replace(/\D/g, ''))
 codeBot = codeBot?.match(/.{1,4}/g)?.join("-") || codeBot
 global._pairingCodeIssued = true
  console.log('\n' + boxen(
