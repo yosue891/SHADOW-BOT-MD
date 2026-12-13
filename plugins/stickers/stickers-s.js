@@ -2,6 +2,7 @@ import { exec } from 'child_process'
 import fs from 'fs'
 import util from 'util'
 import crypto from 'crypto'
+import { getViewOnce } from '../../lib/viewonce-cache.js'
 
 const execAsync = util.promisify(exec)
 
@@ -169,9 +170,24 @@ let handler = async (m, { conn, args }) => {
   }
 
   let q = m.quoted ? m.quoted : m
-  let mime = (q.msg || q).mimetype || ''
+  let mime = (q.msg || q).mimetype || q.mimetype || ''
 
-  if (!/image|video/.test(mime)) {
+  const ctx = m.msg?.contextInfo || m.message?.extendedTextMessage?.contextInfo || {}
+  const quotedId = q?.id || q?.key?.id || ctx.stanzaId
+  const cachedVo = getViewOnce({
+    chat: m.chat,
+    id: quotedId,
+    sender: q?.sender || ctx.participant,
+    participant: ctx.participant
+  })
+
+  if (cachedVo?.buffer && (!/image|video/.test(mime))) {
+    const t = String(cachedVo.mimetype || cachedVo.type || '')
+    if (/video/.test(t)) mime = cachedVo.mimetype || 'video/mp4'
+    else mime = cachedVo.mimetype || 'image/jpeg'
+  }
+
+  if (!/image|video/.test(mime) && !cachedVo?.buffer) {
     const helpText =
       '🎄 Hola ' + (m.pushName || 'contratista') + ', responde a una *imagen* o *video* para forjar tu sticker navideño 🎅\n\n' +
       'Presiona el botón de *Ver detalles* para ver todas las formas disponibles ❄️'
@@ -197,21 +213,24 @@ let handler = async (m, { conn, args }) => {
     return
   }
 
-  const isVideo = /video/.test(mime)
+  const isVideo = /video/.test(mime) || /video/.test(String(cachedVo?.type || cachedVo?.mimetype || ''))
 
-  let buffer
-  try {
-    buffer = await q.download()
-  } catch {
+  let buffer = null
+  if (cachedVo?.buffer?.length) buffer = cachedVo.buffer
+  if (!buffer) {
     try {
-      const { downloadMediaMessage } = await import('@whiskeysockets/baileys')
-      buffer = await downloadMediaMessage(q, 'buffer', {}, { logger: console })
-    } catch (e) {
-      return conn.sendMessage(from, { text: 'Error al descargar el ' + (isVideo ? 'video' : 'imagen') + '.' }, { quoted: m })
+      buffer = await q.download()
+    } catch {
+      try {
+        const { downloadMediaMessage } = await import('@whiskeysockets/baileys')
+        buffer = await downloadMediaMessage(q, 'buffer', {}, { logger: console })
+      } catch (e) {
+        return conn.sendMessage(from, { text: 'Error al descargar el ' + (isVideo ? 'video' : 'imagen') + '.' }, { quoted: m })
+      }
     }
   }
   if (!buffer) {
-    return conn.sendMessage(from, { text: 'No se pudo obtener el archivo multimedia.' }, { quoted: m })
+    return conn.sendMessage(from, { text: 'No se pudo obtener el archivo multimedia.\n> Si es *una sola vez*, el bot tiene que estar encendido cuando llega.' }, { quoted: m })
   }
 
   const ts = Date.now()
