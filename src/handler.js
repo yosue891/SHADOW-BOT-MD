@@ -869,15 +869,13 @@ export async function handler(chatUpdate) {
         const soloPuntos = /^[.\-#!\/]+$/.test(raw);
         const noPrefixTry = defaultUsedPrefix ? raw.replace(defaultUsedPrefix, "") : raw;
         const escrito = (noPrefixTry.trim().split(/\s+/)[0] || "").toLowerCase();
-        if (!soloPuntos && escrito.length >= 2 && /^[a-z0-9áéíóúüñ_-]+$/i.test(escrito)) {
+        if (!soloPuntos && escrito.length >= 1 && /^[a-z0-9áéíóúüñ_-]+$/i.test(escrito)) {
             const lista = [...index.exactCommands.keys()];
             const sugerido = mejorComando(escrito, lista);
-            if (sugerido) {
-                try {
-                    await enviarDidYouMean(this, m, { usedPrefix: defaultUsedPrefix, escrito, sugerido });
-                } catch (e) {
-                    console.warn("[didyoumean]", e?.message || e);
-                }
+            try {
+                await enviarDidYouMean(this, m, { usedPrefix: defaultUsedPrefix, escrito, sugerido });
+            } catch (e) {
+                console.warn("[didyoumean]", e?.message || e);
             }
         }
     }
