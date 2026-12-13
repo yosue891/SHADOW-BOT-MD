@@ -18,14 +18,15 @@ function pick(obj, keys) {
 async function fetchApkMod(query) {
   const params = new URLSearchParams({ q: query, query, apikey: NEXORA_API_KEY })
 
-  const res = await fetch(`${NEXORA_BASE_URL}${NEXORA_APKMOD_PATH}?${params.toString()}`, {
+  const apiUrl = `${NEXORA_BASE_URL}${NEXORA_APKMOD_PATH}?${params.toString()}`
+  const res = await fetch(apiUrl, {
     method: "GET",
     headers: {
       "x-api-key": NEXORA_API_KEY,
-      "Accept": "application/json",
+      "Accept": "application/json, application/vnd.android.package-archive, */*",
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     },
-    signal: AbortSignal.timeout(60000)
+    signal: AbortSignal.timeout(120000)
   })
 
   if (!res.ok) {
@@ -34,13 +35,29 @@ async function fetchApkMod(query) {
     throw new Error(`La API respondió ${res.status} ${res.statusText} ${detail}`.trim())
   }
 
+  const ct = (res.headers.get("content-type") || "").toLowerCase()
+
+  // La API entrega el archivo directamente (no JSON)
+  if (!ct.includes("json")) {
+    try { await res.body?.cancel() } catch {}
+    const cd = res.headers.get("content-disposition") || ""
+    const nameMatch = cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)
+    const len = Number(res.headers.get("content-length"))
+    return {
+      download: res.url || apiUrl,
+      direct: true,
+      title: nameMatch ? decodeURIComponent(nameMatch[1]).replace(/\.apk$/i, "") : query,
+      size: len ? `${(len / (1024 * 1024)).toFixed(2)} MB` : null
+    }
+  }
+
   const json = await res.json()
   const data = json?.data ?? json?.result ?? json
   const item = Array.isArray(data) ? data[0] : data
 
   if (!item || typeof item !== "object") throw new Error("La API no devolvió resultados.")
 
-  const download = pick(item, ["descarga", "download", "downloadUrl", "download_url", "downloadURL", "dl", "link", "url"])
+  const download = pick(item, ["archivo", "apk", "file", "descarga", "download", "downloadUrl", "download_url", "downloadURL", "dl", "link", "url"])
   if (!download) throw new Error("La API no devolvió un enlace de descarga.")
 
   return {
@@ -120,7 +137,7 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
       await conn.sendMessage(m.chat, { text: info }, { quoted: m })
     }
 
-    if (!(await isDirectFile(apk.download))) {
+    if (!apk.direct && !(await isDirectFile(apk.download))) {
       await conn.sendMessage(
         m.chat,
         { text: `🔗 *Enlace de descarga:*\n${apk.download}\n\n> _La web no entrega el APK directo, ábrelo en tu navegador._` },
