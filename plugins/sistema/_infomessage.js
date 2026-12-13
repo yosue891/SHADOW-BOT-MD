@@ -22,6 +22,84 @@ function cleanJid(val) {
   return String(val || '').trim()
 }
 
+function digitsOf(jid = '') {
+  return String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, '')
+}
+
+function esNombreFeo(n) {
+  const s = String(n || '').trim()
+  if (!s) return true
+  if (s.includes('@lid') || s.includes('@s.whatsapp.net') || s.includes('@g.us')) return true
+  const d = s.replace(/\D/g, '')
+  if (d.length >= 8 && d === s.replace(/[\s+\-()]/g, '')) return true
+  return false
+}
+
+function findPart(participants, raw) {
+  if (!Array.isArray(participants) || !raw) return null
+  const clean = cleanJid(raw)
+  const d = digitsOf(clean)
+  return participants.find((p) => {
+    const ids = [p?.id, p?.lid, p?.jid, p?.phoneNumber].filter(Boolean).map(String)
+    if (ids.some((j) => j === clean || j.split('@')[0] === clean.split('@')[0])) return true
+    if (d && ids.some((j) => digitsOf(j) === d)) return true
+    return false
+  }) || null
+}
+
+async function nombreDe(conn, raw, participants) {
+  const p = findPart(participants, raw)
+  const jids = [
+    p?.id, p?.jid, p?.phoneNumber && `${String(p.phoneNumber).replace(/\D/g, '')}@s.whatsapp.net`,
+    cleanJid(raw)
+  ].filter(Boolean)
+
+  const dbNames = []
+  for (const j of jids) {
+    const u = global.db?.data?.users?.[j]
+    if (u?.name) dbNames.push(u.name)
+    const d = digitsOf(j)
+    if (d) {
+      const u2 = global.db?.data?.users?.[`${d}@s.whatsapp.net`]
+      if (u2?.name) dbNames.push(u2.name)
+    }
+  }
+
+  const candidatos = [
+    p?.name,
+    p?.notify,
+    p?.verifiedName,
+    p?.pushName,
+    ...dbNames
+  ]
+
+  if (conn) {
+    for (const j of jids) {
+      try {
+        const n = await conn.getName(j)
+        if (n) candidatos.push(n)
+      } catch {}
+      const chat = conn.chats?.[j]
+      if (chat?.name) candidatos.push(chat.name)
+    }
+  }
+
+  for (const c of candidatos) {
+    if (!esNombreFeo(c)) return String(c).trim()
+  }
+  return 'Alguien'
+}
+
+function jidMencion(p, raw) {
+  if (p?.id && String(p.id).includes('@')) return p.id
+  if (p?.jid && String(p.jid).includes('@')) return p.jid
+  if (p?.lid && String(p.lid).includes('@')) return p.lid
+  const clean = cleanJid(raw)
+  if (clean.includes('@')) return clean
+  const d = digitsOf(clean)
+  return d ? `${d}@s.whatsapp.net` : ''
+}
+
 const handler = m => m
 handler.before = async function (m, { conn, participants, groupMetadata }) {
   if (!m.messageStubType || !m.isGroup || m.messageStubType === WAMessageStubType.CIPHERTEXT) return
@@ -37,19 +115,10 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
   }
 
   const senderRaw = cleanJid(m?.sender || m?.participant || m?.key?.participant || '')
-  const senderParticipant = Array.isArray(participants) ? participants.find(p =>
-    [p.id, p.lid, p.jid, p.phoneNumber]
-      .filter(Boolean)
-      .some(j => j === senderRaw || j.split('@')[0] === senderRaw.split('@')[0])
-  ) : null
-
-  const usuario = senderParticipant?.phoneNumber
-    ? `${senderParticipant.phoneNumber}@s.whatsapp.net`
-    : (senderParticipant?.jid || (senderParticipant?.id && senderParticipant.id.endsWith('@s.whatsapp.net') ? senderParticipant.id : senderRaw))
-  const usuarioNumber = usuario ? usuario.split('@')[0].split(':')[0].replace(/\D/g, '') : ''
-  const actorMention = usuarioNumber ? `@${usuarioNumber}` : (usuario ? `@${usuario.split('@')[0]}` : 'un administrador')
-
-  const groupAdmins = Array.isArray(participants) ? participants.filter(p => p.admin) : []
+  const senderPart = findPart(participants, senderRaw)
+  const actorName = await nombreDe(conn, senderRaw, participants)
+  const actorMention = `*${actorName}*`
+  const actorJid = jidMencion(senderPart, senderRaw)
 
   const rcanalBase = {
     isForwarded: true,
@@ -59,71 +128,62 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
       serverMessageId: '',
       newsletterName: global.channelRD?.name || ''
     },
-    matchedText: ""
+    matchedText: ''
   }
 
   const pp = await conn.profilePictureUrl(m.chat, 'image').catch(_ => null) || 'https://raw.githubusercontent.com/yosue891/Shadow-MD/refs/heads/main/Screenshot%202026-06-09%2016.03.08%20(1).png'
 
-  const nombre = `> ❀ ${actorMention} Ha cambiado el nombre del grupo.\n> ✦ Ahora el grupo se llama:\n> *${m.messageStubParameters?.[0] || ''}*.`
+  const nombre = `> ❀ ${actorMention} ha cambiado el nombre del grupo.\n> ✦ Ahora el grupo se llama:\n> *${m.messageStubParameters?.[0] || ''}*.`
   const foto = `> ❀ Se ha cambiado la imagen del grupo.\n> ✦ Acción hecha por:\n> » ${actorMention}`
-  const edit = `> ❀ ${actorMention} Ha permitido que ${m.messageStubParameters?.[0] == 'on' ? 'solo admins' : 'todos'} puedan configurar el grupo.`
+  const edit = `> ❀ ${actorMention} ha permitido que ${m.messageStubParameters?.[0] == 'on' ? 'solo admins' : 'todos'} puedan configurar el grupo.`
   const newlink = `> ❀ El enlace del grupo ha sido restablecido.\n> ✦ Acción hecha por:\n> » ${actorMention}`
-  const status = `> ❀ El grupo ha sido ${m.messageStubParameters?.[0] == 'on' ? '*cerrado*' : '*abierto*'} Por ${actorMention}\n> ✦ Ahora ${m.messageStubParameters?.[0] == 'on' ? '*solo admins*' : '*todos*'} pueden enviar mensaje.`
+  const status = `> ❀ El grupo ha sido ${m.messageStubParameters?.[0] == 'on' ? '*cerrado*' : '*abierto*'} por ${actorMention}\n> ✦ Ahora ${m.messageStubParameters?.[0] == 'on' ? '*solo admins*' : '*todos*'} pueden enviar mensaje.`
 
   const rawTargets = Array.isArray(m.messageStubParameters) && m.messageStubParameters.length
     ? m.messageStubParameters
     : (m.messageStubParameters ? [m.messageStubParameters] : [])
 
-  const targetData = rawTargets.map(raw => {
+  const targetData = []
+  for (const raw of rawTargets) {
     const clean = cleanJid(raw)
-    const p = Array.isArray(participants) ? participants.find(part =>
-      [part.id, part.lid, part.jid, part.phoneNumber]
-        .filter(Boolean)
-        .some(j => j === clean || j.split('@')[0] === clean.split('@')[0])
-    ) : null
-    const jid = p?.phoneNumber
-      ? `${p.phoneNumber}@s.whatsapp.net`
-      : (p?.id && p.id.endsWith('@s.whatsapp.net') ? p.id : (p?.jid || (clean.includes('@') ? clean : (clean ? `${clean}@s.whatsapp.net` : ''))))
-    const number = jid ? jid.split('@')[0].split(':')[0].replace(/\D/g, '') : (clean ? clean.split('@')[0].split(':')[0].replace(/\D/g, '') : '')
-    return { raw, clean, jid, number, id: p?.id, lid: p?.lid }
-  }).filter(t => t.clean || t.number)
+    if (!clean || clean === 'on' || clean === 'off') continue
+    const p = findPart(participants, clean)
+    const name = await nombreDe(conn, clean, participants)
+    targetData.push({
+      raw,
+      clean,
+      name,
+      jid: jidMencion(p, clean)
+    })
+  }
 
-  const targetText = targetData.map(t => `@${t.number}`).filter(Boolean).join(', ') || 'un usuario'
+  const targetText = targetData.map((t) => `*${t.name}*`).join(', ') || 'un usuario'
 
-  const admingp = `> ❀ ${targetText} Ahora ${targetData.length > 1 ? 'son admins' : 'es admin'} del grupo.\n> ✦ Acción hecha por:\n> » ${actorMention}`
-  const noadmingp = `> ❀ ${targetText} Deja de ser admin del grupo.\n> ✦ Acción hecha por:\n> » ${actorMention}`
+  const admingp = `> ❀ ${targetText} ahora ${targetData.length > 1 ? 'son admins' : 'es admin'} del grupo.\n> ✦ Acción hecha por:\n> » ${actorMention}`
+  const noadmingp = `> ❀ ${targetText} deja de ser admin del grupo.\n> ✦ Acción hecha por:\n> » ${actorMention}`
 
-  const baseMentions = [usuario, senderRaw, ...groupAdmins.map(v => v.id)].filter(Boolean)
-  const adminMentions = Array.from(new Set([
-    ...baseMentions,
-    ...targetData.flatMap(t => [t.jid, t.clean, t.id, t.lid])
-  ].filter(j => typeof j === 'string' && j.includes('@') && !j.includes('{') && !j.includes('"'))))
+  const mentions = Array.from(new Set(
+    [actorJid, ...targetData.map((t) => t.jid)].filter((j) => typeof j === 'string' && j.includes('@'))
+  ))
+
+  const payload = (text) => ({ text, contextInfo: { ...rcanalBase, mentionedJid: mentions } })
 
   if (m.messageStubType == 21) {
-    await this.sendMessage(m.chat, { text: nombre, contextInfo: { ...rcanalBase, mentionedJid: baseMentions } }, { quoted: null })
+    await this.sendMessage(m.chat, payload(nombre), { quoted: null })
   } else if (m.messageStubType == 22) {
     const rcanalFoto = { ...rcanalBase }
     delete rcanalFoto.matchedText
-    await this.sendMessage(m.chat, { image: { url: pp }, caption: foto, contextInfo: { ...rcanalFoto, mentionedJid: baseMentions } }, { quoted: null })
+    await this.sendMessage(m.chat, { image: { url: pp }, caption: foto, contextInfo: { ...rcanalFoto, mentionedJid: mentions } }, { quoted: null })
   } else if (m.messageStubType == 23) {
-    await this.sendMessage(m.chat, { text: newlink, contextInfo: { ...rcanalBase, mentionedJid: baseMentions } }, { quoted: null })
+    await this.sendMessage(m.chat, payload(newlink), { quoted: null })
   } else if (m.messageStubType == 25) {
-    await this.sendMessage(m.chat, { text: edit, contextInfo: { ...rcanalBase, mentionedJid: baseMentions } }, { quoted: null })
+    await this.sendMessage(m.chat, payload(edit), { quoted: null })
   } else if (m.messageStubType == 26) {
-    await this.sendMessage(m.chat, { text: status, contextInfo: { ...rcanalBase, mentionedJid: baseMentions } }, { quoted: null })
+    await this.sendMessage(m.chat, payload(status), { quoted: null })
   } else if (m.messageStubType == 29) {
-    await this.sendMessage(m.chat, { text: admingp, contextInfo: { ...rcanalBase, mentionedJid: adminMentions } }, { quoted: null })
-    return
+    await this.sendMessage(m.chat, payload(admingp), { quoted: null })
   } else if (m.messageStubType == 30) {
-    await this.sendMessage(m.chat, { text: noadmingp, contextInfo: { ...rcanalBase, mentionedJid: adminMentions } }, { quoted: null })
-    return
-  } else {
-    if (m.messageStubType == 2) return
-    console.log({
-      messageStubType: m.messageStubType,
-      messageStubParameters: m.messageStubParameters,
-      type: WAMessageStubType[m.messageStubType],
-    })
+    await this.sendMessage(m.chat, payload(noadmingp), { quoted: null })
   }
 }
 
