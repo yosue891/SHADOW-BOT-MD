@@ -1,4 +1,4 @@
-import { generateWAMessageFromContent, prepareWAMessageMedia } from "@whiskeysockets/baileys" // usa el mismo paquete de Baileys que tu bot
+import { generateWAMessageContent, generateWAMessageFromContent, proto } from "@whiskeysockets/baileys" // usa el mismo paquete de Baileys que tu bot
 
 const NEXORA_BASE_URL = "https://nexora-api-by-leo.vercel.app"
 const NEXORA_APKMOD_PATH = "/api/descargas/apkmod"
@@ -89,29 +89,38 @@ async function enviarBoton(conn, jid, apk, url) {
   let header = { hasMediaAttachment: false }
   if (apk.icon) {
     try {
-      const media = await prepareWAMessageMedia({ image: { url: apk.icon } }, { upload: conn.waUploadToServer })
-      header = { hasMediaAttachment: true, ...media }
+      const { imageMessage } = await generateWAMessageContent({ image: { url: apk.icon } }, { upload: conn.waUploadToServer })
+      header = { hasMediaAttachment: true, imageMessage }
     } catch (e) {
       console.warn("[APKMOD] No se pudo cargar el icono:", e?.message)
     }
   }
 
-  const msg = generateWAMessageFromContent(jid, {
-    interactiveMessage: {
-      header,
-      body: { text: texto },
-      nativeFlowMessage: {
-        buttons: [{
-          name: "cta_url",
-          buttonParamsJson: JSON.stringify({
-            display_text: `⬇️ ${Array.from(nombre).slice(0, 35).join("")}`,
-            url,
-            merchant_url: url
-          })
-        }]
+  const content = {
+    viewOnceMessage: {
+      message: {
+        messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+        interactiveMessage: {
+          header,
+          body: { text: texto },
+          footer: { text: "Toca el botón para descargar" },
+          nativeFlowMessage: {
+            buttons: [{
+              name: "cta_url",
+              buttonParamsJson: JSON.stringify({
+                display_text: `⬇️ ${Array.from(nombre).slice(0, 35).join("")}`,
+                url
+              })
+            }]
+          }
+        }
       }
     }
-  }, { userJid: conn.user.id })
+  }
+
+  const msg = generateWAMessageFromContent(jid, proto.Message.fromObject(content), {
+    userJid: conn.user?.id || conn.user?.jid
+  })
 
   await conn.relayMessage(jid, msg.message, {
     messageId: msg.key.id,
@@ -122,10 +131,9 @@ async function enviarBoton(conn, jid, apk, url) {
         content: [{
           tag: "interactive",
           attrs: { type: "native_flow", v: "1" },
-          content: [{ tag: "native_flow", attrs: { v: "9", name: "mixed" } }]
+          content: [{ tag: "native_flow", attrs: { v: "9", name: "mixed" }, content: [] }]
         }]
-      },
-      { tag: "bot", attrs: { biz_bot: "1" } } // necesario en chats privados
+      }
     ]
   })
 
@@ -154,9 +162,10 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
       return m.reply("⚠️ No encontré un enlace de descarga para esa app.")
     }
 
-    await enviarBoton(conn, m.sender, apk, url)
+    const privado = m.sender.replace(/:\d+(?=@)/, "")
+    await enviarBoton(conn, privado, apk, url)
 
-    if (m.chat !== m.sender) await m.reply("📩 Te envié el enlace al privado. Tienes 1 minuto.")
+    if (m.chat !== privado) await m.reply("📩 Te envié el enlace al privado. Tienes 1 minuto.")
     try { await m.react("✅") } catch {}
   } catch (e) {
     console.error("[APKMOD error]", e)
