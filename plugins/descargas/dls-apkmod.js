@@ -59,7 +59,9 @@ async function fetchApkMod(query) {
 
   const json = await res.json()
   const data = json?.data ?? json?.result ?? json
-  const item = Array.isArray(data) ? data[0] : data
+  const items = (Array.isArray(data) ? data : [data]).filter(i => i && typeof i === "object")
+  // Prefiere el primer resultado que la API ya resolvió a enlace directo (trae comando o archivo)
+  const item = items.find(i => i.comando || i.archivo) || items[0]
 
   if (!item || typeof item !== "object") throw new Error("La API no devolvió resultados.")
 
@@ -69,6 +71,8 @@ async function fetchApkMod(query) {
   return {
     download: String(download),
     fallback: pick(item, ["archivo"]),
+    resolved: Boolean(item.comando || item.archivo),
+    enlaces: Array.isArray(item.enlaces) ? item.enlaces : [],
     title: pick(item, ["nombre", "title", "name", "app", "appName"]) || query,
     version: pick(item, ["version", "ver"]),
     size: pick(item, ["tamano", "tamaño", "size", "filesize", "fileSize"]),
@@ -166,17 +170,26 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
     }
 
     if (!apk.direct && !(await isDirectFile(apk.download))) {
+      const extra = (apk.enlaces || [])
+        .filter(e => e?.url)
+        .map(e => `• ${e.servidor || "Enlace"}: ${e.url}`)
+        .join("\n")
       await conn.sendMessage(
         m.chat,
-        { text: `🔗 *Enlace de descarga:*\n${apk.download}\n\n> _La web no entrega el APK directo, ábrelo en tu navegador._` },
+        { text: `🔗 *Enlace de descarga:*\n${apk.download}\n${extra ? `\n*Otros enlaces:*\n${extra}\n` : ""}\n> _No hay enlace directo del archivo, ábrelo en tu navegador._` },
         { quoted: m }
       )
       try { await m.react("✅") } catch {}
       return
     }
 
-    const fileName = `${cleanName(apk.title)}${apk.version ? `_${cleanName(apk.version)}` : ""}.apk`
-    const mimetype = "application/vnd.android.package-archive"
+    let ext = "apk"
+    try {
+      const m2 = decodeURIComponent(new URL(apk.download).pathname).match(/\.(apk|xapk|apks|zip)$/i)
+      if (m2) ext = m2[1].toLowerCase()
+    } catch {}
+    const fileName = `${cleanName(apk.title)}${apk.version ? `_${cleanName(apk.version)}` : ""}.${ext}`
+    const mimetype = ext === "apk" ? "application/vnd.android.package-archive" : "application/octet-stream"
 
     let tmpPath = null
     try {
