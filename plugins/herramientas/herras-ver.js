@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import { downloadContentFromMessage, downloadMediaMessage, getMediaKeys } from '@whiskeysockets/baileys'
+import { getViewOnce } from '../../lib/viewonce-cache.js'
 
 const ANDROID_USER_AGENT = 'WhatsApp/2.24.24.78 A'
 
@@ -194,9 +195,19 @@ export async function downloadMediaPayload(mediaPayload, quoted, conn) {
 
 let handler = async (m, { conn, usedPrefix }) => {
   const quoted = m.quoted
-  const contextQuoted = m.msg?.contextInfo?.quotedMessage || m.message?.extendedTextMessage?.contextInfo?.quotedMessage
+  const ctx = m.msg?.contextInfo || m.message?.extendedTextMessage?.contextInfo || {}
+  const contextQuoted = ctx.quotedMessage
+  const quotedId = quoted?.id || quoted?.key?.id || ctx.stanzaId
+  const quotedSender = quoted?.sender || ctx.participant
 
-  if (!quoted && !contextQuoted && !m.message?.viewOnceMessage && !m.message?.viewOnceMessageV2) {
+  const cached = getViewOnce({
+    chat: m.chat,
+    id: quotedId,
+    sender: quotedSender,
+    participant: ctx.participant
+  })
+
+  if (!quoted && !contextQuoted && !cached && !m.message?.viewOnceMessage && !m.message?.viewOnceMessageV2) {
     return conn.reply(
       m.chat,
       `> ❐ Por favor, responde a un mensaje de una sola vez (ViewOnce) para ver su contenido.`,
@@ -207,6 +218,17 @@ let handler = async (m, { conn, usedPrefix }) => {
   try {
     await m.react?.('🕒').catch(() => null)
 
+    if (cached?.buffer?.length) {
+      await enviarMedia(conn, m, cached.buffer, cached.type, {
+        caption: cached.caption,
+        mimetype: cached.mimetype,
+        fileName: cached.fileName,
+        ptt: cached.ptt
+      })
+      await m.react?.('✔️').catch(() => null)
+      return
+    }
+
     const mediaPayload =
       findInnerMedia(quoted) ||
       findInnerMedia(contextQuoted) ||
@@ -216,7 +238,7 @@ let handler = async (m, { conn, usedPrefix }) => {
       await m.react?.('⚠️').catch(() => null)
       return conn.reply(
         m.chat,
-        `⚠️ No se encontró contenido multimedia válido en el mensaje citado.\n> Asegúrate de responder directamente a una imagen, video o nota de voz de una sola vez.`,
+        `⚠️ No se encontró contenido multimedia válido en el mensaje citado.\n> Responde el view once apenas llegue; el bot lo guarda en caché porque WhatsApp lo borra en segundos.`,
         m
       )
     }
@@ -233,52 +255,7 @@ let handler = async (m, { conn, usedPrefix }) => {
       )
     }
 
-    const caption = media.caption || media.text || quoted?.caption || quoted?.text || ''
-    const mimetype = media.mimetype || ''
-
-    if (type === 'video') {
-      await conn.sendMessage(
-        m.chat,
-        {
-          video: buffer,
-          caption: caption,
-          mimetype: mimetype || 'video/mp4'
-        },
-        { quoted: m }
-      )
-    } else if (type === 'image') {
-      await conn.sendMessage(
-        m.chat,
-        {
-          image: buffer,
-          caption: caption,
-          mimetype: mimetype || 'image/jpeg'
-        },
-        { quoted: m }
-      )
-    } else if (type === 'audio') {
-      await conn.sendMessage(
-        m.chat,
-        {
-          audio: buffer,
-          mimetype: mimetype || 'audio/ogg; codecs=opus',
-          ptt: Boolean(media.ptt)
-        },
-        { quoted: m }
-      )
-    } else if (type === 'document') {
-      await conn.sendMessage(
-        m.chat,
-        {
-          document: buffer,
-          caption: caption,
-          mimetype: mimetype || 'application/octet-stream',
-          fileName: media.fileName || 'viewOnce_file'
-        },
-        { quoted: m }
-      )
-    }
-
+    await enviarMedia(conn, m, buffer, type, media)
     await m.react?.('✔️').catch(() => null)
   } catch (e) {
     console.error('[HERRAS-VER ERROR]:', e)
@@ -288,6 +265,29 @@ let handler = async (m, { conn, usedPrefix }) => {
       `⚠︎ Se ha producido un problema.\n> Usa *${usedPrefix}report* para informarlo.\n\n${e.message || e}`,
       m
     )
+  }
+}
+
+async function enviarMedia(conn, m, buffer, type, media = {}) {
+  const caption = media.caption || media.text || ''
+  const mimetype = media.mimetype || ''
+  if (type === 'video') {
+    await conn.sendMessage(m.chat, { video: buffer, caption, mimetype: mimetype || 'video/mp4' }, { quoted: m })
+  } else if (type === 'audio') {
+    await conn.sendMessage(m.chat, {
+      audio: buffer,
+      mimetype: mimetype || 'audio/ogg; codecs=opus',
+      ptt: Boolean(media.ptt)
+    }, { quoted: m })
+  } else if (type === 'document') {
+    await conn.sendMessage(m.chat, {
+      document: buffer,
+      caption,
+      mimetype: mimetype || 'application/octet-stream',
+      fileName: media.fileName || 'viewOnce_file'
+    }, { quoted: m })
+  } else {
+    await conn.sendMessage(m.chat, { image: buffer, caption, mimetype: mimetype || 'image/jpeg' }, { quoted: m })
   }
 }
 

@@ -18,7 +18,8 @@ import { Boom } from '@hapi/boom'
 import { makeWASocket, protoType, serialize } from '../lib/simple.js'
 import { SQLiteLow, useSQLiteAuthState, clearSQLiteSession, closeAllSqlite, listRegisteredSessions } from '../lib/sqlite-db.js'
 import { peekGroup, invalidateGroup } from '../lib/group-cache.js'
-import { DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } from '@whiskeysockets/baileys'
+import { DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser, Browsers } from '@whiskeysockets/baileys'
+import { getViewOnceMessage } from '../lib/viewonce-cache.js'
 import { parsePhoneNumber } from 'awesome-phonenumber'
 import readline from 'readline'
 import qrcodeTerminal from 'qrcode-terminal'
@@ -190,7 +191,7 @@ const connectionOptions = {
 logger: pino({ level: 'silent' }),
 printQRInTerminal: false,
 mobile: MethodMobile,
-browser: ['Ubuntu', 'Chrome', '20.0.04'],
+browser: (typeof Browsers?.android === 'function' ? Browsers.android('13') : ['Android', 'Chrome', '13.0.0']),
 ...(currentBaileysVersion ? { version: currentBaileysVersion } : {}),
 auth: {
 creds: state.creds,
@@ -203,6 +204,8 @@ shouldSyncHistoryMessage: () => false,
 shouldIgnoreJid: (jid) => jid === 'status@broadcast' || jid?.endsWith('@newsletter'),
 getMessage: async (key) => {
 try {
+const cachedVo = getViewOnceMessage(key)
+if (cachedVo) return cachedVo
 let jid = jidNormalizedUser(key.remoteJid);
 let msg = global.conn?.chats?.[jid]?.messages?.[key.id]
 return msg?.message

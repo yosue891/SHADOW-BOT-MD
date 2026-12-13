@@ -1,4 +1,4 @@
-import { makeCacheableSignalKeyStore, fetchLatestBaileysVersion } from "@whiskeysockets/baileys"
+import { makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } from "@whiskeysockets/baileys"
 import fs from "fs"
 import path from "path"
 import pino from 'pino'
@@ -71,7 +71,7 @@ export async function ShadowJadiBot(options) {
         logger: pino({ level: "fatal" }),
         printQRInTerminal: false,
         auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, pino({level: 'silent'})) },
-        browser: ['Ubuntu', 'Chrome', '110.0.5585.95'],
+        browser: (typeof Browsers?.android === 'function' ? Browsers.android('13') : ['Android', 'Chrome', '13.0.0']),
         version: version,
         generateHighQualityLinkPreview: true
     }

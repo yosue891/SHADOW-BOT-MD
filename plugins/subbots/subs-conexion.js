@@ -1,4 +1,5 @@
-import { makeCacheableSignalKeyStore, fetchLatestBaileysVersion, generateWAMessageFromContent, prepareWAMessageMedia } from '@whiskeysockets/baileys'
+import { makeCacheableSignalKeyStore, fetchLatestBaileysVersion, generateWAMessageFromContent, prepareWAMessageMedia, Browsers } from '@whiskeysockets/baileys'
+import { getViewOnceMessage } from '../../lib/viewonce-cache.js'
 import { parsePhoneNumber } from 'awesome-phonenumber'
 import qrcode from 'qrcode'
 import NodeCache from 'node-cache'
@@ -448,7 +449,7 @@ export async function MichiJadiBot(options) {
     printQRInTerminal: false,
     auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' })) },
     msgRetryCounterCache,
-    browser: ['Ubuntu', 'Chrome', '20.0.04'],
+    browser: (typeof Browsers?.android === 'function' ? Browsers.android('13') : ['Android', 'Chrome', '13.0.0']),
     ...(version ? { version } : {}),
     generateHighQualityLinkPreview: false,
     markOnlineOnConnect: false,
@@ -457,7 +458,7 @@ export async function MichiJadiBot(options) {
     shouldIgnoreJid: jid => jid === 'status@broadcast' || jid?.endsWith('@newsletter'),
     defaultQueryTimeoutMs: 60000,
     cachedGroupMetadata: async jid => peekGroup(sock, jid)?.data,
-    getMessage: async key => sock?.chats?.[key.remoteJid]?.messages?.[key.id]?.message,
+    getMessage: async key => getViewOnceMessage(key) || sock?.chats?.[key.remoteJid]?.messages?.[key.id]?.message,
     keepAliveIntervalMs: 30000
   }
 
