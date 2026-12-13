@@ -1,6 +1,18 @@
+import axios from 'axios'
+import FormData from 'form-data'
 import sharp from 'sharp'
+import { fileTypeFromBuffer } from 'file-type'
 
-const MAX_SIDE = 4096
+const TIMEOUT = 90_000
+
+function esImagenBuf(buf) {
+  if (!buf || buf.length < 800) return false
+  if (buf[0] === 0xff && buf[1] === 0xd8) return true
+  if (buf[0] === 0x89 && buf[1] === 0x50) return true
+  if (buf[0] === 0x52 && buf[1] === 0x49) return true
+  if (buf[8] === 0x57 && buf[9] === 0x45) return true
+  return false
+}
 
 async function bajarImagen(m) {
   const q = m.quoted ? m.quoted : m
@@ -15,9 +27,7 @@ async function bajarImagen(m) {
   if (!esImg && !q.download) return { error: 'noimg' }
 
   let buffer = null
-  try {
-    if (typeof q.download === 'function') buffer = await q.download()
-  } catch {}
+  try { if (typeof q.download === 'function') buffer = await q.download() } catch {}
   if (!buffer && m.quoted && typeof m.quoted.download === 'function') {
     try { buffer = await m.quoted.download() } catch {}
   }
@@ -28,182 +38,227 @@ async function bajarImagen(m) {
   return { buffer, mime }
 }
 
-function escalaPorTamano(w, h) {
-  const lado = Math.max(w, h)
-  if (lado < 280) return 4
-  if (lado < 520) return 3
-  if (lado < 1100) return 2
-  return 2
+async function toJpeg(buf) {
+  try {
+    return await sharp(buf, { failOn: 'none' }).rotate().jpeg({ quality: 95, mozjpeg: true }).toBuffer()
+  } catch {
+    return buf
+  }
 }
 
-function limitar(w, h) {
-  const longest = Math.max(w, h)
-  if (longest <= MAX_SIDE) return { w, h }
-  const r = MAX_SIDE / longest
-  return { w: Math.max(1, Math.round(w * r)), h: Math.max(1, Math.round(h * r)) }
+async function uploadCatbox(buffer) {
+  const type = await fileTypeFromBuffer(buffer).catch(() => null)
+  const ext = type?.ext || 'jpg'
+  const form = new FormData()
+  form.append('reqtype', 'fileupload')
+  form.append('fileToUpload', buffer, `hd.${ext}`)
+  const { data } = await axios.post('https://catbox.moe/user/api.php', form, {
+    headers: form.getHeaders(),
+    timeout: 45000
+  })
+  const url = String(data || '').trim()
+  if (!url.startsWith('http')) throw new Error('catbox')
+  return url
 }
 
-async function hdLocal(input) {
-  const base = sharp(input, { failOn: 'none', unlimited: true }).rotate()
-  const meta = await base.metadata()
-  const w = meta.width || 512
-  const h = meta.height || 512
-  const scale = escalaPorTamano(w, h)
-  const dest = limitar(Math.round(w * scale), Math.round(h * scale))
+async function downloadImg(url) {
+  const { data, headers } = await axios.get(url, {
+    responseType: 'arraybuffer',
+    timeout: TIMEOUT,
+    headers: { 'User-Agent': 'Mozilla/5.0' },
+    maxRedirects: 5
+  })
+  const buf = Buffer.from(data)
+  const ct = String(headers['content-type'] || '')
+  if (esImagenBuf(buf) || /image\//i.test(ct)) return buf
+  throw new Error('no img')
+}
 
-  const borrosa = Math.max(w, h) < 720
+function pickUrl(json) {
+  if (!json) return null
+  if (typeof json === 'string' && json.startsWith('http')) return json
+  const cands = [
+    json?.result_url, json?.result?.url, json?.result?.image, json?.result,
+    json?.url, json?.data?.url, json?.data?.image, json?.image, json?.output,
+    json?.hasil, json?.link
+  ]
+  for (const c of cands) {
+    if (typeof c === 'string' && c.startsWith('http')) return c
+    if (typeof c === 'string' && c.startsWith('data:image')) return c
+  }
+  return null
+}
 
-  let pipe = sharp(input, { failOn: 'none', unlimited: true }).rotate()
+async function fromJsonOrBuf(data, headers) {
+  const buf = Buffer.isBuffer(data) ? data : Buffer.from(data)
+  if (esImagenBuf(buf)) return buf
+  const text = buf.toString('utf8')
+  if (text.startsWith('{') || text.startsWith('[')) {
+    const json = JSON.parse(text)
+    const url = pickUrl(json)
+    if (url?.startsWith('data:image')) {
+      const b64 = url.split(',')[1]
+      return Buffer.from(b64, 'base64')
+    }
+    if (url) return downloadImg(url)
+  }
+  throw new Error('bad')
+}
 
-  if (borrosa) {
-    pipe = pipe.median(3).normalize()
-  } else {
-    pipe = pipe.normalize({ lower: 2, upper: 98 })
+async function apiVyro(buffer) {
+  const jpg = await toJpeg(buffer)
+  const form = new FormData()
+  form.append('model_version', 1)
+  form.append('image', jpg, { filename: 'enhance.jpg', contentType: 'image/jpeg' })
+  const res = await axios.post('https://inferenceengine.vyro.ai/enhance', form, {
+    headers: { ...form.getHeaders(), 'User-Agent': 'okhttp/4.9.3' },
+    responseType: 'arraybuffer',
+    timeout: TIMEOUT
+  })
+  return fromJsonOrBuf(res.data, res.headers)
+}
+
+async function apiVyroRestore(buffer) {
+  const jpg = await toJpeg(buffer)
+  const form = new FormData()
+  form.append('model_version', 1)
+  form.append('image', jpg, { filename: 'restore.jpg', contentType: 'image/jpeg' })
+  const res = await axios.post('https://inferenceengine.vyro.ai/restore', form, {
+    headers: { ...form.getHeaders(), 'User-Agent': 'okhttp/4.9.3' },
+    responseType: 'arraybuffer',
+    timeout: TIMEOUT
+  })
+  return fromJsonOrBuf(res.data, res.headers)
+}
+
+async function apiPixelcut(buffer) {
+  const jpg = await toJpeg(buffer)
+  const form = new FormData()
+  form.append('image', jpg, { filename: 'image.jpg', contentType: 'image/jpeg' })
+  form.append('scale', '4')
+  const res = await axios.post('https://api2.pixelcut.app/image/upscale/v1', form, {
+    headers: { ...form.getHeaders(), accept: 'application/json', 'x-client-version': 'web', 'x-locale': 'es' },
+    timeout: TIMEOUT
+  })
+  const url = pickUrl(res.data)
+  if (!url) throw new Error('pixelcut')
+  return downloadImg(url)
+}
+
+async function apiUrlEnhance(url) {
+  const endpoints = [
+    `https://widipe.com/remini?url=${encodeURIComponent(url)}`,
+    `https://api.siputzx.my.id/api/iloveimg/upscale?image=${encodeURIComponent(url)}`,
+    `https://api.siputzx.my.id/api/tools/upscale?url=${encodeURIComponent(url)}`,
+    `https://btch.us.kg/remini?url=${encodeURIComponent(url)}`,
+    `https://api.nyxs.pw/tools/hd?url=${encodeURIComponent(url)}`
+  ]
+  let last
+  for (const ep of endpoints) {
+    try {
+      const res = await axios.get(ep, {
+        responseType: 'arraybuffer',
+        timeout: TIMEOUT,
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        validateStatus: (s) => s < 500
+      })
+      const out = await fromJsonOrBuf(res.data, res.headers)
+      if (esImagenBuf(out) && out.length > 2000) return out
+    } catch (e) {
+      last = e
+    }
+  }
+  throw last || new Error('url apis')
+}
+
+async function hdLocalFuerte(input) {
+  const img = sharp(input, { failOn: 'none', unlimited: true }).rotate()
+  const meta = await img.metadata()
+  const w = meta.width || 400
+  const h = meta.height || 400
+  const scale = Math.max(w, h) < 600 ? 4 : 3
+  let nw = Math.round(w * scale)
+  let nh = Math.round(h * scale)
+  const max = 4096
+  if (Math.max(nw, nh) > max) {
+    const r = max / Math.max(nw, nh)
+    nw = Math.round(nw * r)
+    nh = Math.round(nh * r)
   }
 
-  pipe = pipe
-    .resize(dest.w, dest.h, {
-      kernel: sharp.kernel.lanczos3,
-      fit: 'fill',
-      withoutEnlargement: false
-    })
-    .convolve({
-      width: 3,
-      height: 3,
-      kernel: [0, -1, 0, -1, 5, -1, 0, -1, 0],
-      scale: 1,
-      offset: 0
-    })
-    .sharpen({
-      sigma: borrosa ? 1.8 : 1.25,
-      m1: borrosa ? 2.2 : 1.4,
-      m2: borrosa ? 0.9 : 0.6,
-      x1: 2,
-      y2: 10,
-      y3: 20
-    })
-    .linear(1.12, -14)
-    .modulate({ brightness: 1.04, saturation: 1.18 })
-    .gamma(1.05)
-
-  const pixels = dest.w * dest.h
-  if (pixels > 2_500_000) {
-    return pipe.jpeg({ quality: 95, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer()
-  }
-  return pipe.png({ compressionLevel: 6, quality: 100 }).toBuffer()
+  return sharp(input, { failOn: 'none', unlimited: true })
+    .rotate()
+    .median(3)
+    .normalize()
+    .resize(nw, nh, { kernel: sharp.kernel.lanczos3, fit: 'fill' })
+    .convolve({ width: 3, height: 3, kernel: [-1, -1, -1, -1, 12, -1, -1, -1, -1], scale: 4, offset: 0 })
+    .sharpen({ sigma: 2.2, m1: 2.4, m2: 1.0, x1: 2, y2: 10, y3: 20 })
+    .linear(1.15, -18)
+    .modulate({ brightness: 1.05, saturation: 1.22 })
+    .jpeg({ quality: 98, mozjpeg: true, chromaSubsampling: '4:4:4' })
+    .toBuffer()
 }
 
-function convolucionar(src, w, h, kernel, kScale = 1) {
-  const out = Buffer.alloc(src.length)
-  const kw = 3
-  const off = 1
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let r = 0, g = 0, b = 0
-      for (let ky = 0; ky < kw; ky++) {
-        for (let kx = 0; kx < kw; kx++) {
-          const ix = Math.min(w - 1, Math.max(0, x + kx - off))
-          const iy = Math.min(h - 1, Math.max(0, y + ky - off))
-          const i = (iy * w + ix) * 4
-          const kv = kernel[ky * kw + kx]
-          r += src[i] * kv
-          g += src[i + 1] * kv
-          b += src[i + 2] * kv
-        }
+async function mejorar(buffer) {
+  const intentos = [
+    ['IA Vyro', apiVyro],
+    ['IA Restore', apiVyroRestore],
+    ['Pixelcut 4x', apiPixelcut],
+    ['APIs HD', async (b) => apiUrlEnhance(await uploadCatbox(b))]
+  ]
+  for (const [nombre, fn] of intentos) {
+    try {
+      const out = await fn(buffer)
+      if (esImagenBuf(out) && out.length >= buffer.length * 0.5) {
+        return { out, nombre }
       }
-      const o = (y * w + x) * 4
-      out[o] = Math.min(255, Math.max(0, r / kScale))
-      out[o + 1] = Math.min(255, Math.max(0, g / kScale))
-      out[o + 2] = Math.min(255, Math.max(0, b / kScale))
-      out[o + 3] = src[o + 3]
-    }
+    } catch {}
   }
-  return out
-}
-
-async function hdCanvas(input) {
-  const { createCanvas, loadImage } = await import('@napi-rs/canvas')
-  const src = await loadImage(input)
-  const scale = escalaPorTamano(src.width, src.height)
-  const dest = limitar(Math.round(src.width * scale), Math.round(src.height * scale))
-  const canvas = createCanvas(dest.w, dest.h)
-  const ctx = canvas.getContext('2d')
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(src, 0, 0, dest.w, dest.h)
-  const id = ctx.getImageData(0, 0, dest.w, dest.h)
-  const sharpPx = convolucionar(id.data, dest.w, dest.h, [0, -1, 0, -1, 5, -1, 0, -1, 0])
-  for (let i = 0; i < sharpPx.length; i += 4) {
-    for (let c = 0; c < 3; c++) {
-      let v = (sharpPx[i + c] - 128) * 1.12 + 128 + 6
-      sharpPx[i + c] = Math.min(255, Math.max(0, v))
-    }
-  }
-  id.data.set(sharpPx)
-  ctx.putImageData(id, 0, 0)
-  return canvas.toBuffer('image/jpeg', 95)
-}
-
-async function hdJimp(input) {
-  const { Jimp } = await import('jimp')
-  const img = await Jimp.read(input)
-  const w = img.bitmap.width
-  const h = img.bitmap.height
-  const scale = escalaPorTamano(w, h)
-  const dest = limitar(w * scale, h * scale)
-  img.resize({ w: dest.w, h: dest.h })
-  img.convolute([
-    [0, -1, 0],
-    [-1, 5, -1],
-    [0, -1, 0]
-  ])
-  img.contrast(0.18)
-  return img.getBuffer('image/jpeg')
+  const out = await hdLocalFuerte(buffer)
+  return { out, nombre: 'local HD' }
 }
 
 const handler = async (m, { conn, usedPrefix, command }) => {
   const pref = usedPrefix || '.'
   const got = await bajarImagen(m)
-
   if (got.error) {
     await m.react?.('🎄').catch?.(() => {})
     return conn.reply(
       m.chat,
-      `🎄 Envía o responde a una *imagen* (jpg/png/webp) con:\n*${pref}${command}*\n\nSirve para fotos borrosas, oscuras o de baja calidad.`,
+      `🎄 Envía o responde a una *imagen* con *${pref}${command}*\nLa mejoraré con IA y te la mando en HD (sin comprimir).`,
       m
     )
   }
 
   await m.react?.('⏳').catch?.(() => {})
-  await conn.reply(m.chat, '🎄 Mejorando nitidez y calidad HD de la foto... ❄️', m)
+  await conn.reply(m.chat, '🎄 Mejorando la foto con IA (desenfocar / HD)... espera ❄️', m)
 
-  let out = null
-  let metodo = 'sharp'
+  let result
   try {
-    out = await hdLocal(got.buffer)
-  } catch (e1) {
-    try {
-      metodo = 'canvas'
-      out = await hdCanvas(got.buffer)
-    } catch {
-      try {
-        metodo = 'jimp'
-        out = await hdJimp(got.buffer)
-      } catch (e3) {
-        await m.react?.('❌').catch?.(() => {})
-        return conn.reply(m.chat, `❌ No pude mejorar la imagen.\n${e1?.message || e3?.message || e3}`, m)
-      }
-    }
+    result = await mejorar(got.buffer)
+  } catch (e) {
+    await m.react?.('❌').catch?.(() => {})
+    return conn.reply(m.chat, `❌ No pude mejorar la imagen.\n${e?.message || e}`, m)
   }
 
+  const jpeg = await toJpeg(result.out)
+
+  // WhatsApp aplasta las fotos si van como "image". Se manda documento = calidad real.
   await conn.sendMessage(
     m.chat,
     {
-      image: out,
-      caption: '✨ Foto mejorada en HD · más nítida y con mejor calidad'
+      document: jpeg,
+      mimetype: 'image/jpeg',
+      fileName: 'foto-HD.jpg',
+      caption: `✨ Foto mejorada en HD (${result.nombre})\nAbre el archivo: así WhatsApp no la vuelve a comprimir.`
     },
     { quoted: m }
   )
+
+  try {
+    await conn.sendMessage(m.chat, { image: jpeg, caption: '👀 Vista previa (WhatsApp la comprime un poco)' }, { quoted: m })
+  } catch {}
+
   await m.react?.('✅').catch?.(() => {})
 }
 
