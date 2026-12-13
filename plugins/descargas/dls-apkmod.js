@@ -63,11 +63,12 @@ async function fetchApkMod(query) {
 
   if (!item || typeof item !== "object") throw new Error("La API no devolvió resultados.")
 
-  const download = pick(item, ["archivo", "apk", "file", "descarga", "download", "downloadUrl", "download_url", "downloadURL", "dl", "link", "url"])
+  const download = pick(item, ["descarga", "download", "downloadUrl", "download_url", "downloadURL", "dl", "link", "url", "archivo", "apk", "file"])
   if (!download) throw new Error("La API no devolvió un enlace de descarga.")
 
   return {
     download: String(download),
+    fallback: pick(item, ["archivo"]),
     title: pick(item, ["nombre", "title", "name", "app", "appName"]) || query,
     version: pick(item, ["version", "ver"]),
     size: pick(item, ["tamano", "tamaño", "size", "filesize", "fileSize"]),
@@ -179,7 +180,13 @@ const handler = async (m, { conn, text, usedPrefix, command }) => {
 
     let tmpPath = null
     try {
-      tmpPath = await downloadToDisk(apk.download, fileName)
+      try {
+        tmpPath = await downloadToDisk(apk.download, fileName)
+      } catch (errDl) {
+        if (!apk.fallback || apk.fallback === apk.download) throw errDl
+        console.warn("[APKMOD] Descarga directa falló, probando archivo:", errDl?.message)
+        tmpPath = await downloadToDisk(apk.fallback, fileName)
+      }
       await conn.sendMessage(
         m.chat,
         { document: { url: tmpPath }, mimetype, fileName },
