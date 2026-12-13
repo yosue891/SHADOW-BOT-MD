@@ -1,161 +1,168 @@
-import fs from "fs"
-import path from "path"
-import fetch from "node-fetch"
-import FormData from "form-data"
-import {
-  downloadContentFromMessage,
-  generateWAMessageFromContent,
-  prepareWAMessageMedia,
-  generateWAMessageContent
-} from "@whiskeysockets/baileys"
+import sharp from 'sharp'
 
-global.wa = {
-  downloadContentFromMessage,
-  generateWAMessageFromContent,
-  prepareWAMessageMedia,
-  generateWAMessageContent
-}
+const MAX_SIDE = 4096
+const SCALE = 2
 
-function unwrapMessage(m) {
-  let n = m
-  while (
-    n?.viewOnceMessage?.message ||
-    n?.viewOnceMessageV2?.message ||
-    n?.viewOnceMessageV2Extension?.message ||
-    n?.ephemeralMessage?.message
-  ) {
-    n =
-      n.viewOnceMessage?.message ||
-      n.viewOnceMessageV2?.message ||
-      n.viewOnceMessageV2Extension?.message ||
-      n.ephemeralMessage?.message
-  }
-  return n
-}
+async function bajarImagen(m) {
+  const q = m.quoted ? m.quoted : m
+  const mime = q.mimetype || q.msg?.mimetype || q.mediaType || ''
+  const esImg =
+    /image/.test(mime) ||
+    q.mtype === 'imageMessage' ||
+    m.mtype === 'imageMessage' ||
+    !!q.image ||
+    !!(q.msg && q.msg.mimetype && /image/.test(q.msg.mimetype))
 
-function ensureWA(wa, conn) {
-  if (wa?.downloadContentFromMessage) return wa
-  if (conn?.wa?.downloadContentFromMessage) return conn.wa
-  if (global.wa?.downloadContentFromMessage) return global.wa
-  return null
-}
-
-const handler = async (msg, { conn, command, wa, usedPrefix }) => {
-  const chatId = msg.key.remoteJid
-
-  const pref = usedPrefix || global.prefixes?.[0] || "."
-  const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ""
-  const caption = msg.message?.imageMessage?.caption || ""
-  const body = (text || caption || "").toLowerCase()
-
-  if (!body.startsWith(pref + command)) return
-
-  let quoted = null
-  const ctx = msg.message?.extendedTextMessage?.contextInfo
-  const quotedRaw = ctx?.quotedMessage
-
-  if (quotedRaw) {
-    quoted = unwrapMessage(quotedRaw)
-  } else if (msg.message?.imageMessage) {
-    quoted = msg.message
+  if (!esImg && !q.download) {
+    return { error: 'noimg' }
   }
 
-  const mime =
-    quoted?.imageMessage?.mimetype ||
-    quoted?.mimetype ||
-    msg.message?.imageMessage?.mimetype ||
-    ""
-
-  if (!mime || !/image\/(jpe?g|png)/i.test(mime)) {
-    await conn.sendMessage(chatId, { react: { text: "🎄", key: msg.key } })
-    return conn.sendMessage(
-      chatId,
-      {
-        text: `🎄 Envía o responde a una imagen con:\n${pref + command} 🎅`,
-        ...global.rcanal
-      },
-      { quoted: msg }
-    )
-  }
-
+  let buffer = null
   try {
-    await conn.sendMessage(chatId, { react: { text: "🎄", key: msg.key } })
-
-    await conn.sendMessage(
-      chatId,
-      {
-        text: "🎄 Mejorando la calidad de la imagen con magia navideña... espera un momento ❄️"
-      },
-      { quoted: msg }
-    )
-
-    const WA = ensureWA(wa, conn)
-    if (!WA) {
-      await conn.sendMessage(chatId, { react: { text: "❌", key: msg.key } })
-      return conn.sendMessage(
-        chatId,
-        { text: "Error interno: no se encontró el módulo de descarga." },
-        { quoted: msg }
-      )
-    }
-
-    const stream = await WA.downloadContentFromMessage(quoted.imageMessage, "image")
-    const buffer = []
-    for await (const chunk of stream) buffer.push(chunk)
-    const media = Buffer.concat(buffer)
-
-    const ext = mime.split("/")[1]
-    const filename = `image_${Date.now()}.${ext}`
-
-    const form = new FormData()
-    form.append("image", media, { filename, contentType: mime })
-    form.append("scale", "2")
-
-    const headers = {
-      ...form.getHeaders(),
-      accept: "application/json",
-      "x-client-version": "web",
-      "x-locale": "es"
-    }
-
-    const res = await fetch("https://api2.pixelcut.app/image/upscale/v1", {
-      method: "POST",
-      headers,
-      body: form
-    })
-
-    const json = await res.json()
-
-    if (!json?.result_url || !json.result_url.startsWith("http")) {
-      throw new Error("No se pudo obtener la imagen mejorada desde Pixelcut.")
-    }
-
-    const resultBuffer = await (await fetch(json.result_url)).buffer()
-
-    await conn.sendMessage(
-      chatId,
-      {
-        image: resultBuffer,
-        caption: ""
-      },
-      { quoted: msg }
-    )
-
-    await conn.sendMessage(chatId, { react: { text: "✅", key: msg.key } })
-  } catch (err) {
-    await conn.sendMessage(chatId, { react: { text: "❌", key: msg.key } })
-    await conn.sendMessage(
-      chatId,
-      {
-        text: `Falló la mejora de imagen:\n${err.message}`
-      },
-      { quoted: msg }
-    )
+    if (typeof q.download === 'function') buffer = await q.download()
+  } catch {}
+  if (!buffer && m.quoted && typeof m.quoted.download === 'function') {
+    try { buffer = await m.quoted.download() } catch {}
   }
+  if (!buffer && typeof m.download === 'function') {
+    try { buffer = await m.download() } catch {}
+  }
+
+  if (!buffer || !Buffer.isBuffer(buffer) || buffer.length < 32) {
+    return { error: 'nodata' }
+  }
+  return { buffer, mime }
 }
 
-handler.help = ["𝖧𝖽"]
+async function hdLocal(input) {
+  const img = sharp(input, { failOn: 'none' }).rotate()
+  const meta = await img.metadata()
+  let w = meta.width || 512
+  let h = meta.height || 512
+  let nw = Math.round(w * SCALE)
+  let nh = Math.round(h * SCALE)
+  const longest = Math.max(nw, nh)
+  if (longest > MAX_SIDE) {
+    const r = MAX_SIDE / longest
+    nw = Math.max(1, Math.round(nw * r))
+    nh = Math.max(1, Math.round(nh * r))
+  }
+
+  return img
+    .resize(nw, nh, {
+      kernel: sharp.kernel.lanczos3,
+      fit: 'fill',
+      withoutEnlargement: false
+    })
+    .sharpen({ sigma: 1.15, m1: 1.0, m2: 0.55 })
+    .modulate({ brightness: 1.03, saturation: 1.08 })
+    .jpeg({ quality: 92, mozjpeg: true, chromaSubsampling: '4:4:4' })
+    .toBuffer()
+}
+
+async function hdCanvas(input) {
+  const { createCanvas, loadImage } = await import('@napi-rs/canvas')
+  const src = await loadImage(input)
+  let nw = Math.round(src.width * SCALE)
+  let nh = Math.round(src.height * SCALE)
+  const longest = Math.max(nw, nh)
+  if (longest > MAX_SIDE) {
+    const r = MAX_SIDE / longest
+    nw = Math.max(1, Math.round(nw * r))
+    nh = Math.max(1, Math.round(nh * r))
+  }
+  const canvas = createCanvas(nw, nh)
+  const ctx = canvas.getContext('2d')
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(src, 0, 0, nw, nh)
+  const id = ctx.getImageData(0, 0, nw, nh)
+  const d = id.data
+  const copy = Buffer.from(d)
+  const amount = 0.45
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = Math.min(255, Math.max(0, d[i] + amount * (d[i] - copy[i])))
+    d[i + 1] = Math.min(255, Math.max(0, d[i + 1] + amount * (d[i + 1] - copy[i + 1])))
+    d[i + 2] = Math.min(255, Math.max(0, d[i + 2] + amount * (d[i + 2] - copy[i + 2])))
+  }
+  ctx.putImageData(id, 0, 0)
+  return canvas.toBuffer('image/jpeg', 92)
+}
+
+async function hdJimp(input) {
+  const { Jimp } = await import('jimp')
+  const img = await Jimp.read(input)
+  const w = img.bitmap.width
+  const h = img.bitmap.height
+  let nw = w * SCALE
+  let nh = h * SCALE
+  const longest = Math.max(nw, nh)
+  if (longest > MAX_SIDE) {
+    const r = MAX_SIDE / longest
+    nw = Math.max(1, Math.round(nw * r))
+    nh = Math.max(1, Math.round(nh * r))
+  }
+  img.resize({ w: nw, h: nh })
+  img.convolute([
+    [0, -0.5, 0],
+    [-0.5, 3, -0.5],
+    [0, -0.5, 0]
+  ])
+  return img.getBuffer('image/jpeg')
+}
+
+const handler = async (m, { conn, usedPrefix, command }) => {
+  const pref = usedPrefix || '.'
+  const got = await bajarImagen(m)
+
+  if (got.error) {
+    await m.react?.('🎄').catch?.(() => {})
+    return conn.reply(
+      m.chat,
+      `🎄 Envía o responde a una *imagen* (jpg/png/webp) con:\n*${pref}${command}*`,
+      m
+    )
+  }
+
+  await m.react?.('⏳').catch?.(() => {})
+  await conn.reply(m.chat, '🎄 Mejorando la imagen en HD (local, sin API)... ❄️', m)
+
+  let out = null
+  let metodo = 'sharp'
+  try {
+    out = await hdLocal(got.buffer)
+  } catch (e1) {
+    try {
+      metodo = 'canvas'
+      out = await hdCanvas(got.buffer)
+    } catch (e2) {
+      try {
+        metodo = 'jimp'
+        out = await hdJimp(got.buffer)
+      } catch (e3) {
+        await m.react?.('❌').catch?.(() => {})
+        return conn.reply(
+          m.chat,
+          `❌ No pude poner la imagen en HD.\n${e1?.message || e3?.message || e3}`,
+          m
+        )
+      }
+    }
+  }
+
+  await conn.sendMessage(
+    m.chat,
+    {
+      image: out,
+      caption: `✨ Imagen en HD (×${SCALE}) · ${metodo}`
+    },
+    { quoted: m }
+  )
+  await m.react?.('✅').catch?.(() => {})
+}
+
+handler.help = ['hd']
 handler.tags = ['tools']
-handler.command = ["hd"]
+handler.command = ['hd', 'remini', 'upscale']
 
 export default handler
