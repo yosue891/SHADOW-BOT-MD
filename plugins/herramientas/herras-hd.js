@@ -1,7 +1,6 @@
 import sharp from 'sharp'
 
 const MAX_SIDE = 4096
-const SCALE = 2
 
 async function bajarImagen(m) {
   const q = m.quoted ? m.quoted : m
@@ -13,9 +12,7 @@ async function bajarImagen(m) {
     !!q.image ||
     !!(q.msg && q.msg.mimetype && /image/.test(q.msg.mimetype))
 
-  if (!esImg && !q.download) {
-    return { error: 'noimg' }
-  }
+  if (!esImg && !q.download) return { error: 'noimg' }
 
   let buffer = null
   try {
@@ -27,66 +24,124 @@ async function bajarImagen(m) {
   if (!buffer && typeof m.download === 'function') {
     try { buffer = await m.download() } catch {}
   }
-
-  if (!buffer || !Buffer.isBuffer(buffer) || buffer.length < 32) {
-    return { error: 'nodata' }
-  }
+  if (!buffer || !Buffer.isBuffer(buffer) || buffer.length < 32) return { error: 'nodata' }
   return { buffer, mime }
 }
 
+function escalaPorTamano(w, h) {
+  const lado = Math.max(w, h)
+  if (lado < 280) return 4
+  if (lado < 520) return 3
+  if (lado < 1100) return 2
+  return 2
+}
+
+function limitar(w, h) {
+  const longest = Math.max(w, h)
+  if (longest <= MAX_SIDE) return { w, h }
+  const r = MAX_SIDE / longest
+  return { w: Math.max(1, Math.round(w * r)), h: Math.max(1, Math.round(h * r)) }
+}
+
 async function hdLocal(input) {
-  const img = sharp(input, { failOn: 'none' }).rotate()
-  const meta = await img.metadata()
-  let w = meta.width || 512
-  let h = meta.height || 512
-  let nw = Math.round(w * SCALE)
-  let nh = Math.round(h * SCALE)
-  const longest = Math.max(nw, nh)
-  if (longest > MAX_SIDE) {
-    const r = MAX_SIDE / longest
-    nw = Math.max(1, Math.round(nw * r))
-    nh = Math.max(1, Math.round(nh * r))
+  const base = sharp(input, { failOn: 'none', unlimited: true }).rotate()
+  const meta = await base.metadata()
+  const w = meta.width || 512
+  const h = meta.height || 512
+  const scale = escalaPorTamano(w, h)
+  const dest = limitar(Math.round(w * scale), Math.round(h * scale))
+
+  const borrosa = Math.max(w, h) < 720
+
+  let pipe = sharp(input, { failOn: 'none', unlimited: true }).rotate()
+
+  if (borrosa) {
+    pipe = pipe.median(3).normalize()
+  } else {
+    pipe = pipe.normalize({ lower: 2, upper: 98 })
   }
 
-  return img
-    .resize(nw, nh, {
+  pipe = pipe
+    .resize(dest.w, dest.h, {
       kernel: sharp.kernel.lanczos3,
       fit: 'fill',
       withoutEnlargement: false
     })
-    .sharpen({ sigma: 1.15, m1: 1.0, m2: 0.55 })
-    .modulate({ brightness: 1.03, saturation: 1.08 })
-    .jpeg({ quality: 92, mozjpeg: true, chromaSubsampling: '4:4:4' })
-    .toBuffer()
+    .convolve({
+      width: 3,
+      height: 3,
+      kernel: [0, -1, 0, -1, 5, -1, 0, -1, 0],
+      scale: 1,
+      offset: 0
+    })
+    .sharpen({
+      sigma: borrosa ? 1.8 : 1.25,
+      m1: borrosa ? 2.2 : 1.4,
+      m2: borrosa ? 0.9 : 0.6,
+      x1: 2,
+      y2: 10,
+      y3: 20
+    })
+    .linear(1.12, -14)
+    .modulate({ brightness: 1.04, saturation: 1.18 })
+    .gamma(1.05)
+
+  const pixels = dest.w * dest.h
+  if (pixels > 2_500_000) {
+    return pipe.jpeg({ quality: 95, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer()
+  }
+  return pipe.png({ compressionLevel: 6, quality: 100 }).toBuffer()
+}
+
+function convolucionar(src, w, h, kernel, kScale = 1) {
+  const out = Buffer.alloc(src.length)
+  const kw = 3
+  const off = 1
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0
+      for (let ky = 0; ky < kw; ky++) {
+        for (let kx = 0; kx < kw; kx++) {
+          const ix = Math.min(w - 1, Math.max(0, x + kx - off))
+          const iy = Math.min(h - 1, Math.max(0, y + ky - off))
+          const i = (iy * w + ix) * 4
+          const kv = kernel[ky * kw + kx]
+          r += src[i] * kv
+          g += src[i + 1] * kv
+          b += src[i + 2] * kv
+        }
+      }
+      const o = (y * w + x) * 4
+      out[o] = Math.min(255, Math.max(0, r / kScale))
+      out[o + 1] = Math.min(255, Math.max(0, g / kScale))
+      out[o + 2] = Math.min(255, Math.max(0, b / kScale))
+      out[o + 3] = src[o + 3]
+    }
+  }
+  return out
 }
 
 async function hdCanvas(input) {
   const { createCanvas, loadImage } = await import('@napi-rs/canvas')
   const src = await loadImage(input)
-  let nw = Math.round(src.width * SCALE)
-  let nh = Math.round(src.height * SCALE)
-  const longest = Math.max(nw, nh)
-  if (longest > MAX_SIDE) {
-    const r = MAX_SIDE / longest
-    nw = Math.max(1, Math.round(nw * r))
-    nh = Math.max(1, Math.round(nh * r))
-  }
-  const canvas = createCanvas(nw, nh)
+  const scale = escalaPorTamano(src.width, src.height)
+  const dest = limitar(Math.round(src.width * scale), Math.round(src.height * scale))
+  const canvas = createCanvas(dest.w, dest.h)
   const ctx = canvas.getContext('2d')
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(src, 0, 0, nw, nh)
-  const id = ctx.getImageData(0, 0, nw, nh)
-  const d = id.data
-  const copy = Buffer.from(d)
-  const amount = 0.45
-  for (let i = 0; i < d.length; i += 4) {
-    d[i] = Math.min(255, Math.max(0, d[i] + amount * (d[i] - copy[i])))
-    d[i + 1] = Math.min(255, Math.max(0, d[i + 1] + amount * (d[i + 1] - copy[i + 1])))
-    d[i + 2] = Math.min(255, Math.max(0, d[i + 2] + amount * (d[i + 2] - copy[i + 2])))
+  ctx.drawImage(src, 0, 0, dest.w, dest.h)
+  const id = ctx.getImageData(0, 0, dest.w, dest.h)
+  const sharpPx = convolucionar(id.data, dest.w, dest.h, [0, -1, 0, -1, 5, -1, 0, -1, 0])
+  for (let i = 0; i < sharpPx.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      let v = (sharpPx[i + c] - 128) * 1.12 + 128 + 6
+      sharpPx[i + c] = Math.min(255, Math.max(0, v))
+    }
   }
+  id.data.set(sharpPx)
   ctx.putImageData(id, 0, 0)
-  return canvas.toBuffer('image/jpeg', 92)
+  return canvas.toBuffer('image/jpeg', 95)
 }
 
 async function hdJimp(input) {
@@ -94,20 +149,15 @@ async function hdJimp(input) {
   const img = await Jimp.read(input)
   const w = img.bitmap.width
   const h = img.bitmap.height
-  let nw = w * SCALE
-  let nh = h * SCALE
-  const longest = Math.max(nw, nh)
-  if (longest > MAX_SIDE) {
-    const r = MAX_SIDE / longest
-    nw = Math.max(1, Math.round(nw * r))
-    nh = Math.max(1, Math.round(nh * r))
-  }
-  img.resize({ w: nw, h: nh })
+  const scale = escalaPorTamano(w, h)
+  const dest = limitar(w * scale, h * scale)
+  img.resize({ w: dest.w, h: dest.h })
   img.convolute([
-    [0, -0.5, 0],
-    [-0.5, 3, -0.5],
-    [0, -0.5, 0]
+    [0, -1, 0],
+    [-1, 5, -1],
+    [0, -1, 0]
   ])
+  img.contrast(0.18)
   return img.getBuffer('image/jpeg')
 }
 
@@ -119,13 +169,13 @@ const handler = async (m, { conn, usedPrefix, command }) => {
     await m.react?.('🎄').catch?.(() => {})
     return conn.reply(
       m.chat,
-      `🎄 Envía o responde a una *imagen* (jpg/png/webp) con:\n*${pref}${command}*`,
+      `🎄 Envía o responde a una *imagen* (jpg/png/webp) con:\n*${pref}${command}*\n\nSirve para fotos borrosas, oscuras o de baja calidad.`,
       m
     )
   }
 
   await m.react?.('⏳').catch?.(() => {})
-  await conn.reply(m.chat, '🎄 Mejorando la imagen en HD (local, sin API)... ❄️', m)
+  await conn.reply(m.chat, '🎄 Mejorando nitidez y calidad HD de la foto... ❄️', m)
 
   let out = null
   let metodo = 'sharp'
@@ -135,17 +185,13 @@ const handler = async (m, { conn, usedPrefix, command }) => {
     try {
       metodo = 'canvas'
       out = await hdCanvas(got.buffer)
-    } catch (e2) {
+    } catch {
       try {
         metodo = 'jimp'
         out = await hdJimp(got.buffer)
       } catch (e3) {
         await m.react?.('❌').catch?.(() => {})
-        return conn.reply(
-          m.chat,
-          `❌ No pude poner la imagen en HD.\n${e1?.message || e3?.message || e3}`,
-          m
-        )
+        return conn.reply(m.chat, `❌ No pude mejorar la imagen.\n${e1?.message || e3?.message || e3}`, m)
       }
     }
   }
@@ -154,7 +200,7 @@ const handler = async (m, { conn, usedPrefix, command }) => {
     m.chat,
     {
       image: out,
-      caption: `✨ Imagen en HD (×${SCALE}) · ${metodo}`
+      caption: '✨ Foto mejorada en HD · más nítida y con mejor calidad'
     },
     { quoted: m }
   )
