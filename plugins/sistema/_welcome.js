@@ -59,10 +59,64 @@ function extractUserId(rawUser, groupMetadata) {
   }
 
   const cleanNum = id.split('@')[0].split(':')[0].replace(/[^0-9]/g, '')
-  if (cleanNum && !id.endsWith('@lid')) {
+  if (cleanNum && !id.endsWith('@lid') && !id.includes('@lid')) {
     return `${cleanNum}@s.whatsapp.net`
   }
   return id.includes('@') ? id : `${id}@s.whatsapp.net`
+}
+
+function lidCacheGet(jid) {
+  const n = String(jid || '').trim()
+  if (!n) return ''
+  const c = global.__shadowLidCache
+  if (!c) return ''
+  const tries = [n, n.toLowerCase(), n.replace(/:\d+@/, '@')]
+  const d = n.split('@')[0].replace(/\D/g, '')
+  if (d) tries.push(`${d}@lid`)
+  for (const t of tries) {
+    const mapped = c.get?.(t)
+    if (mapped && String(mapped).includes('@s.whatsapp.net')) return String(mapped)
+  }
+  return ''
+}
+
+function findPart(parts, userId) {
+  if (!Array.isArray(parts) || !userId) return null
+  const d = String(userId).split('@')[0].replace(/\D/g, '')
+  return parts.find((x) => {
+    const ids = [x?.id, x?.jid, x?.lid, x?.phoneNumber].filter(Boolean).map(String)
+    return ids.some((j) => j === userId || j.split('@')[0] === String(userId).split('@')[0] || (d && j.replace(/\D/g, '') === d))
+  }) || null
+}
+
+async function numeroReal(conn, userId, groupMetadata) {
+  const p = findPart(groupMetadata?.participants, userId)
+  const candidatos = [
+    p?.phoneNumber, p?.phone_number, p?.pn,
+    p?.id && String(p.id).includes('@s.whatsapp.net') ? p.id : '',
+    p?.jid && String(p.jid).includes('@s.whatsapp.net') ? p.jid : '',
+    lidCacheGet(userId),
+    lidCacheGet(p?.lid),
+    lidCacheGet(p?.id),
+    String(userId).includes('@s.whatsapp.net') ? userId : ''
+  ]
+  for (const c of candidatos) {
+    const num = String(c || '').split('@')[0].replace(/\D/g, '')
+    if (num.length >= 8 && num.length <= 15 && !String(c).includes('@lid')) return num
+  }
+  try {
+    const lid = String(userId).endsWith('@lid') ? userId : (p?.lid || '')
+    if (lid && conn?.signalRepository?.lidMapping?.getPNForLID) {
+      const pn = await conn.signalRepository.lidMapping.getPNForLID(lid)
+      const num = String(pn || '').split('@')[0].replace(/\D/g, '')
+      if (num.length >= 8) {
+        const jid = String(pn).includes('@') ? pn : `${num}@s.whatsapp.net`
+        try { global.__shadowLidCache?.set?.(String(lid).toLowerCase(), jid) } catch {}
+        return num
+      }
+    }
+  } catch {}
+  return ''
 }
 
 async function nombreVisible(conn, userId, groupMetadata, extra = '') {
@@ -101,11 +155,7 @@ async function nombreVisible(conn, userId, groupMetadata, extra = '') {
   const ultimo = limpiaNombre(extra) || limpiaNombre(p?.notify) || limpiaNombre(p?.name)
   if (ultimo && !nombreFeo(ultimo)) return ultimo
 
-  const mapped = global.__shadowLidCache?.get(String(userId || '')) || ''
-  let num = String(p?.phoneNumber || '').replace(/\D/g, '')
-  if (!num && mapped.endsWith('@s.whatsapp.net')) num = mapped.split('@')[0].replace(/\D/g, '')
-  if (!num && String(userId).endsWith('@s.whatsapp.net')) num = d
-  if (!num) num = d
+  const num = await numeroReal(conn, userId, groupMetadata)
   if (num) return `+${num}`
   return nombreCacheado(userId) || extra || ''
 }
