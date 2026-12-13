@@ -1,0 +1,167 @@
+const NEXORA_BASE_URL = "https://nexora-api-by-leo.vercel.app"
+const NEXORA_APKMOD_PATH = "/api/descargas/apkmod"
+const NEXORA_API_KEY = "owner_JXDg7IqHr2vkuIukTPIvipcF4lEPRCPg" // <- pon tu apikey aquí
+
+const MAX_SIZE_MB = 300
+
+function cleanName(name) {
+  const cleaned = String(name || "app").replace(/[^\w\s._-]/gi, "").trim()
+  return (cleaned || "app").substring(0, 70)
+}
+
+function pick(obj, keys) {
+  for (const k of keys) {
+    const v = obj?.[k]
+    if (v !== undefined && v !== null && v !== "") return v
+  }
+  return null
+}
+
+function parseSizeToMB(size) {
+  if (!size) return null
+  if (typeof size === "number") return size / (1024 * 1024)
+  const m = String(size).match(/([\d.,]+)\s*(KB|MB|GB)/i)
+  if (!m) return null
+  const n = parseFloat(m[1].replace(",", "."))
+  const unit = m[2].toUpperCase()
+  if (unit === "GB") return n * 1024
+  if (unit === "MB") return n
+  return n / 1024
+}
+
+async function fetchApkMod(query) {
+  const params = new URLSearchParams({ q: query, query, apikey: NEXORA_API_KEY })
+
+  const res = await fetch(`${NEXORA_BASE_URL}${NEXORA_APKMOD_PATH}?${params.toString()}`, {
+    method: "GET",
+    headers: {
+      "x-api-key": NEXORA_API_KEY,
+      "Accept": "application/json",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    },
+    signal: AbortSignal.timeout(60000)
+  })
+
+  if (!res.ok) {
+    let detail = ""
+    try { detail = (await res.text()).slice(0, 200) } catch {}
+    throw new Error(`La API respondió ${res.status} ${res.statusText} ${detail}`.trim())
+  }
+
+  const json = await res.json()
+  const data = json?.data ?? json?.result ?? json
+  const item = Array.isArray(data) ? data[0] : data
+
+  if (!item || typeof item !== "object") throw new Error("La API no devolvió resultados.")
+
+  const download = pick(item, ["download", "downloadUrl", "download_url", "downloadURL", "dl", "link", "url"])
+  if (!download) throw new Error("La API no devolvió un enlace de descarga.")
+
+  return {
+    download: String(download),
+    title: pick(item, ["title", "name", "app", "appName"]) || query,
+    version: pick(item, ["version", "ver"]),
+    size: pick(item, ["size", "filesize", "fileSize"]),
+    developer: pick(item, ["developer", "author", "dev"]),
+    mod: pick(item, ["mod", "modInfo", "mod_info", "description"]),
+    icon: pick(item, ["icon", "thumbnail", "image", "thumb"])
+  }
+}
+
+const handler = async (m, { conn, text, usedPrefix, command }) => {
+  try {
+    let query = (text || "").trim()
+    if (!query) {
+      const fullText = (m.text || "").trim()
+      const prefixRegex = new RegExp(`^${usedPrefix || "\\."}${command}\\s*`, "i")
+      query = fullText.replace(prefixRegex, "").trim()
+    }
+
+    if (!query) {
+      return m.reply(
+        `📲 *ᴀᴘᴋ ᴍᴏᴅ* 📲\n\n` +
+        `> Ingresa el nombre de la aplicación que quieres descargar.\n\n` +
+        `*Ejemplos:*\n` +
+        `• *${usedPrefix}${command}* Minecraft\n` +
+        `• *${usedPrefix}${command}* WhatsApp Plus`
+      )
+    }
+
+    if (!NEXORA_API_KEY) {
+      return m.reply("❌ Falta configurar la apikey de Nexora en el comando.")
+    }
+
+    try { await m.react("🔎") } catch {}
+
+    const apk = await fetchApkMod(query)
+
+    const sizeMB = parseSizeToMB(apk.size)
+    if (sizeMB && sizeMB > MAX_SIZE_MB) {
+      try { await m.react("⚠️") } catch {}
+      return m.reply(
+        `⚠️ El archivo pesa *${apk.size}* y supera el límite de *${MAX_SIZE_MB} MB*.\n\n` +
+        `🔗 Descárgalo directo aquí:\n${apk.download}`
+      )
+    }
+
+    let info = `📲 *APK MOD* 📲\n\n`
+    info += `📌 *Nombre:* ${apk.title}\n`
+    if (apk.version) info += `🏷️ *Versión:* ${apk.version}\n`
+    if (apk.size) info += `📦 *Tamaño:* ${apk.size}\n`
+    if (apk.developer) info += `👤 *Desarrollador:* ${apk.developer}\n`
+    if (apk.mod) info += `🛠️ *Mod:* ${String(apk.mod).slice(0, 200)}\n`
+    info += `\n⏳ _Enviando archivo, por favor espera..._`
+
+    let sentInfo = false
+    if (apk.icon) {
+      try {
+        await conn.sendMessage(m.chat, { image: { url: apk.icon }, caption: info }, { quoted: m })
+        sentInfo = true
+      } catch (errImg) {
+        console.warn("[APKMOD] No se pudo enviar el icono:", errImg?.message)
+      }
+    }
+    if (!sentInfo) {
+      await conn.sendMessage(m.chat, { text: info }, { quoted: m })
+    }
+
+    const fileName = `${cleanName(apk.title)}${apk.version ? `_${cleanName(apk.version)}` : ""}.apk`
+    const mimetype = "application/vnd.android.package-archive"
+
+    try {
+      await conn.sendMessage(
+        m.chat,
+        { document: { url: apk.download }, mimetype, fileName },
+        { quoted: m }
+      )
+    } catch (sendErr) {
+      console.warn("[APKMOD] Envío directo por URL falló, reintentando con buffer:", sendErr?.message)
+      const r = await fetch(apk.download, {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        redirect: "follow",
+        signal: AbortSignal.timeout(120000)
+      })
+      if (!r.ok) throw new Error(`No se pudo descargar el APK (${r.status}).`)
+      const buf = Buffer.from(await r.arrayBuffer())
+      await conn.sendMessage(m.chat, { document: buf, mimetype, fileName }, { quoted: m })
+    }
+
+    try { await m.react("✅") } catch {}
+  } catch (e) {
+    console.error("[APKMOD error]", e)
+    const errDetail = e?.message || String(e)
+    try {
+      await m.reply(`❌ Error en apkmod: ${errDetail}`)
+    } catch {
+      await conn.sendMessage(m.chat, { text: `❌ Error en apkmod: ${errDetail}` })
+    }
+    try { await m.react("❌") } catch {}
+  }
+}
+
+handler.help = ["apkmod <app>"]
+handler.tags = ["descargas"]
+handler.command = ["apkmod", "apk", "modapk"]
+handler.register = false
+
+export default handler
