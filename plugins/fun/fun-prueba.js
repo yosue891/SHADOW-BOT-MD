@@ -23,7 +23,7 @@ let handler = async (m, { conn, usedPrefix, command }) => {
     await conn.sendMessage(m.chat, {
       video,
       gifPlayback: true,
-      caption: '🌑 *Bienvenido al Reino de las Sombras*\n✦ El espadazo reveló tu forma verdadera.'
+      caption: '🌑 *Bienvenido al Reino de las Sombras*\n✦ La explosión reveló a las sombras.'
     }, { quoted: m })
 
     await m.react('✔️')
