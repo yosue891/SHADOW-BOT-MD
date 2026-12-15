@@ -512,8 +512,8 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
         ? imageSource
         : (fs.existsSync(LOCAL_BG) ? fs.readFileSync(LOCAL_BG) : null)
       const bodyText = isAddAction
-        ? 'Bienvenido/a nuevo usuario al reino de las sombras'
-        : 'Hasta pronto del reino de las sombras'
+        ? '> bienvenido/a nuevo usuario al reino de las sombras'
+        : '> hasta pronto del reino de las sombras'
       const canal = global.channelRD?.url || CHANNEL_URL
       const sections = [{
         title: 'Sugerencia',
@@ -543,7 +543,7 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
               ...(imgMsg ? { imageMessage: imgMsg } : {})
             },
             body: { text: bodyText },
-            footer: { text: '🎄 Shadow-BOT-MD • Navidad' },
+            footer: { text: 'Shadow Garden' },
             nativeFlowMessage: {
               buttons: [
                 {
