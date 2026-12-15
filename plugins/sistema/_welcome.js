@@ -2,7 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { WAMessageStubType } from '@whiskeysockets/baileys'
-import { renderWelcomeCard, renderGoodbyeCard } from '../../lib/welcome-card.js'
+import { renderWelcomeCard, renderGoodbyeCard, sanitizeCanvasName } from '../../lib/welcome-card.js'
 import { limpiaNombre, nombreFeo, rememberName, nombreCacheado } from '../../lib/nombres.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -116,6 +116,62 @@ async function numeroReal(conn, userId, groupMetadata) {
       }
     }
   } catch {}
+  const fromLid = await mapLidToPn(conn, userId)
+  if (fromLid) return fromLid
+  const p2 = findPart(groupMetadata?.participants, userId)
+  const fromPartLid = await mapLidToPn(conn, p2?.lid || p2?.id)
+  if (fromPartLid) return fromPartLid
+  return ''
+}
+
+function digitsOf(v) {
+  return String(v || '').split('@')[0].split(':')[0].replace(/\D/g, '')
+}
+
+function isPnDigits(d) {
+  return d.length >= 8 && d.length <= 15
+}
+
+async function mapLidToPn(conn, lid) {
+  if (!lid) return ''
+  const lidJid = String(lid).includes('@') ? String(lid).replace(/:\d+@/, '@') : `${digitsOf(lid)}@lid`
+  const cached = lidCacheGet(lidJid)
+  if (cached) {
+    const d = digitsOf(cached)
+    if (isPnDigits(d) && String(cached).includes('@s.whatsapp.net')) return d
+  }
+  try {
+    const pn = await conn?.signalRepository?.lidMapping?.getPNForLID?.(lidJid)
+    const d = digitsOf(pn)
+    if (isPnDigits(d)) {
+      const jid = `${d}@s.whatsapp.net`
+      try { global.__shadowLidCache?.set?.(lidJid.toLowerCase(), jid) } catch {}
+      return d
+    }
+  } catch {}
+  try {
+    const lidNum = digitsOf(lidJid)
+    if (lidNum && conn?.authState?.keys?.get) {
+      const stored = await conn.authState.keys.get('lid-mapping', [`${lidNum}_reverse`, lidNum])
+      const pnUser = stored?.[`${lidNum}_reverse`] || stored?.[lidNum]
+      const d = digitsOf(pnUser)
+      if (isPnDigits(d)) {
+        const jid = `${d}@s.whatsapp.net`
+        try { global.__shadowLidCache?.set?.(lidJid.toLowerCase(), jid) } catch {}
+        return d
+      }
+    }
+  } catch {}
+  try {
+    const res = await conn?.onWhatsApp?.(lidJid)
+    const hit = Array.isArray(res) ? res[0] : res
+    const jid = hit?.jid || hit?.pn || hit?.phoneNumber
+    const d = digitsOf(jid)
+    if (isPnDigits(d) && String(jid).includes('@s.whatsapp.net')) {
+      try { global.__shadowLidCache?.set?.(lidJid.toLowerCase(), `${d}@s.whatsapp.net`) } catch {}
+      return d
+    }
+  } catch {}
   return ''
 }
 
@@ -157,11 +213,21 @@ async function nombreVisible(conn, userId, groupMetadata, extra = '') {
 
   const num = await numeroReal(conn, userId, groupMetadata)
   if (num) return `+${num}`
-  return nombreCacheado(userId) || extra || ''
+  const extraSafe = sanitizeCanvasName(limpiaNombre(extra) || extra, '')
+  if (extraSafe) return extraSafe
+  if (String(userId).endsWith('@lid')) return 'Nuevo miembro'
+  const dOnly = digitsOf(userId)
+  if (isPnDigits(dOnly) && String(userId).includes('@s.whatsapp.net')) return `+${dOnly}`
+  return 'Nuevo miembro'
 }
 
 export async function generarBienvenida({ conn, userId, groupMetadata, chat, displayName }) {
-  const username = displayName || await nombreVisible(conn, userId, groupMetadata)
+  let username = displayName || await nombreVisible(conn, userId, groupMetadata)
+  username = sanitizeCanvasName(username, '')
+  if (!username) {
+    const num = await numeroReal(conn, userId, groupMetadata)
+    username = num ? `+${num}` : 'Nuevo miembro'
+  }
   const groupName = groupMetadata?.subject || 'el Grupo'
 
   let profileUrl = null
@@ -235,7 +301,12 @@ export async function generarBienvenida({ conn, userId, groupMetadata, chat, dis
 }
 
 export async function generarDespedida({ conn, userId, groupMetadata, chat, displayName }) {
-  const username = displayName || await nombreVisible(conn, userId, groupMetadata)
+  let username = displayName || await nombreVisible(conn, userId, groupMetadata)
+  username = sanitizeCanvasName(username, '')
+  if (!username) {
+    const num = await numeroReal(conn, userId, groupMetadata)
+    username = num ? `+${num}` : 'Miembro'
+  }
   const groupName = groupMetadata?.subject || 'el Grupo'
 
   let profileUrl = null
@@ -370,9 +441,17 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
     }
   }
 
+  try {
+    groupMetadata = await conn.groupMetadata(m.chat).catch(() => groupMetadata)
+  } catch {}
+
   for (const rawUser of rawUsers) {
-    const userId = extractUserId(rawUser, groupMetadata)
+    let userId = extractUserId(rawUser, groupMetadata)
     if (!userId) continue
+    if (String(userId).endsWith('@lid')) {
+      const mapped = await mapLidToPn(conn, userId)
+      if (mapped) userId = `${mapped}@s.whatsapp.net`
+    }
 
     const userNum = userId.split('@')[0].split(':')[0].replace(/\D/g, '')
     if (botNum && userNum && botNum === userNum) {
@@ -545,7 +624,14 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
     const nameCache = global.__shadowNameCache || (global.__shadowNameCache = new Map())
     const dUser = userId.split('@')[0].replace(/\D/g, '')
     const cachedName = nameCache.get(userId) || (dUser && nameCache.get(dUser)) || ''
-    const displayName = await nombreVisible(conn, userId, groupMetadata, cachedName || m.pushName || '')
+    const extraName = cachedName || m.pushName || m.verifiedBizName || ''
+    let displayName = await nombreVisible(conn, userId, groupMetadata, extraName)
+    displayName = sanitizeCanvasName(displayName, '')
+    if (!displayName) {
+      const num = await numeroReal(conn, userId, groupMetadata)
+      displayName = num ? `+${num}` : (String(userId).endsWith('@lid') ? 'Nuevo miembro' : `+${dUser || ''}`)
+      displayName = sanitizeCanvasName(displayName, 'Nuevo miembro')
+    }
     if (displayName && !nombreFeo(displayName)) {
       rememberName(userId, displayName)
       nameCache.set(userId, displayName)
