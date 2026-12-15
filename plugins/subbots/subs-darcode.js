@@ -84,7 +84,7 @@ export async function ShadowJadiBot(options) {
         if (qr) {
             try {
                 let phoneNumber = String(userJid.split('@')[0] || '').replace(/\D/g, '')
-                for (let w = 0; w < 20 && sock.ws?.readyState !== 1; w++) await new Promise(r => setTimeout(r, 250))
+                for (let w = 0; w < 20 && !(sock.ws?.isOpen || sock.ws?.socket?.readyState === 1 || sock.ws?.readyState === 1); w++) await new Promise(r => setTimeout(r, 250))
                 let rawCode = await sock.requestPairingCode(phoneNumber)
                 let formattedCode = rawCode.match(/.{1,4}/g)?.join("-")
 

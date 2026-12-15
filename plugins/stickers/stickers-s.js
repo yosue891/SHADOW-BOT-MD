@@ -157,6 +157,7 @@ let handler = async (m, { conn, args }) => {
           header: { title: '🎄 Shadow Garden • Navidad 🎅' },
           body: { text: detailText },
           nativeFlowMessage: {
+            messageVersion: 1,
             buttons: [{ name: 'inapp_signup', buttonParamsJson: '{}' }],
             messageParamsJson: ''
           },
@@ -198,6 +199,7 @@ let handler = async (m, { conn, args }) => {
           header: { title: global.packsticker || 'Shadow Bot' },
           body: { text: helpText },
           nativeFlowMessage: {
+            messageVersion: 1,
             buttons: [{
               name: 'quick_reply',
               buttonParamsJson: JSON.stringify({ display_text: 'Ver detalles', id: '.s details' })

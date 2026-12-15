@@ -1451,6 +1451,7 @@ const handler = async (m, { conn, text, args, usedPrefix }) => {
         imageMessage: media.imageMessage
       } : undefined,
       nativeFlowMessage: {
+        messageVersion: 1,
         buttons: [
           {
             name: "single_select",

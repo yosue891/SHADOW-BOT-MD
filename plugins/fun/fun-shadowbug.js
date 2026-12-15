@@ -18,6 +18,7 @@ let handler = async (m, { conn }) => {
           body: { text: cargaTexto },
           footer: { text: "⚔️ Shadow-BOT-MD • Panel navideño 🎄" },
           nativeFlowMessage: {
+            messageVersion: 1,
             buttons: [
               {
                 name: "cta_url",

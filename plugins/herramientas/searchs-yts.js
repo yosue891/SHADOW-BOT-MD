@@ -46,6 +46,7 @@ let handler = async (m, { conn, text, usedPrefix }) => {
         imageMessage: media.imageMessage
       },
       nativeFlowMessage: {
+        messageVersion: 1,
         buttons: [
           {
             name: "single_select",

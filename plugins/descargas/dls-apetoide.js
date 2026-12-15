@@ -72,7 +72,7 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
         interactiveMessage: proto.Message.InteractiveMessage.fromObject({
           body: proto.Message.InteractiveMessage.Body.create({ text: bodyText }),
           footer: proto.Message.InteractiveMessage.Footer.create({ text: `📦 Mostrando top 3 de ${results.length} resultados` }),
-          nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({ buttons })
+          nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({ messageVersion: 1, buttons })
         })
       }
     }

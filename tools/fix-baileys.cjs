@@ -58,6 +58,7 @@ const explicit = "export { BufferJSON } from './generics.js';"
 
 const candidates = [
   path.join(process.cwd(), 'node_modules', '@whiskeysockets', 'baileys', 'lib', 'Utils', 'index.js'),
+  path.join(process.cwd(), 'node_modules', 'baileys', 'lib', 'Utils', 'index.js'),
   path.join(process.cwd(), 'node_modules', '@itsliaaa', 'baileys', 'lib', 'Utils', 'index.js'),
   path.join(process.cwd(), 'node_modules', 'ourin', 'lib', 'Utils', 'index.js'),
   path.join(process.cwd(), 'node_modules', 'ourin-baileys', 'lib', 'Utils', 'index.js')
@@ -80,6 +81,7 @@ for (const target of candidates) {
 
 const processMsgCandidates = [
   path.join(process.cwd(), 'node_modules', '@whiskeysockets', 'baileys', 'lib', 'Utils', 'process-message.js'),
+  path.join(process.cwd(), 'node_modules', 'baileys', 'lib', 'Utils', 'process-message.js'),
   path.join(process.cwd(), 'node_modules', '@itsliaaa', 'baileys', 'lib', 'Utils', 'process-message.js'),
   path.join(process.cwd(), 'node_modules', 'ourin', 'lib', 'Utils', 'process-message.js'),
   path.join(process.cwd(), 'node_modules', 'ourin-baileys', 'lib', 'Utils', 'process-message.js')

@@ -159,6 +159,7 @@ let handler = async (m, { conn, usedPrefix }) => {
         imageMessage: media.imageMessage
       } : undefined,
       nativeFlowMessage: {
+        messageVersion: 1,
         buttons: [
           {
             name: "single_select",
@@ -198,7 +199,7 @@ let handler = async (m, { conn, usedPrefix }) => {
 
     await conn.relayMessage(
       m.chat,
-      { viewOnceMessage: { message: { interactiveMessage: nativeFlowPayload } } },
+      { viewOnceMessage: { message: { messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 }, interactiveMessage: nativeFlowPayload } } },
       { quoted: m }
     )
   } catch (e) {

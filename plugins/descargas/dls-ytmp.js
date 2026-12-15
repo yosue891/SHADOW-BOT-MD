@@ -107,6 +107,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
             imageMessage
           }),
           nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
+            messageVersion: 1,
             buttons: [
               {
                 name: 'quick_reply',
@@ -140,7 +141,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
             interactiveMessage: proto.Message.InteractiveMessage.fromObject({
               body: proto.Message.InteractiveMessage.Body.create({ text: `🌑✦ Resultados para: *${text}*` }),
               footer: proto.Message.InteractiveMessage.Footer.create({ text: "Selecciona una opción del carrusel" }),
-              carouselMessage: proto.Message.InteractiveMessage.CarouselMessage.fromObject({ cards })
+              carouselMessage: proto.Message.InteractiveMessage.CarouselMessage.fromObject({ messageVersion: 1, cards })
             })
           }
         }

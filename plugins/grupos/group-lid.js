@@ -122,6 +122,7 @@ Toca el botón para copiar el LID o visitar el canal.
                     imageMessage: imageMessage
                 }),
                 nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
+                    messageVersion: 1,
                     buttons,
                     messageParamsJson: ''
                 })

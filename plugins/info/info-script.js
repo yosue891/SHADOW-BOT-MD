@@ -61,6 +61,7 @@ let handler = async (m, { conn }) => {
               imageMessage: media.imageMessage
             },
             nativeFlowMessage: {
+              messageVersion: 1,
               buttons: [
                 {
                   name: 'cta_url',

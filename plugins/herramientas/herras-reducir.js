@@ -91,6 +91,7 @@ let handler = async (m, { conn, text, usedPrefix }) => {
                 imageMessage: mediaMsg.imageMessage
               }),
               nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
+                messageVersion: 1,
                 buttons
               })
             })

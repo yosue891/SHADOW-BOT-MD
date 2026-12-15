@@ -53,6 +53,7 @@ let handler = async (m, { conn, usedPrefix, command }) => {
                 imageMessage
               }),
               nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
+                messageVersion: 1,
                 buttons: [
                   {
                     name: 'quick_reply',

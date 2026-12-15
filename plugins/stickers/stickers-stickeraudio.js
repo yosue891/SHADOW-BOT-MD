@@ -787,6 +787,14 @@ async function forjarYEnviarAudioSticker(conn, idChat, bufferSticker, bufferAudi
 	const audioConvertido = await convertirAudioParaSticker(bufferAudio, duracionSugerida)
 	const stickerConExif = await addExif(bufferSticker, packName, authorName)
 	const segs = Math.max(1, Math.min(60, Math.round(Number(audioConvertido?.seconds) || duracionSugerida || 1)))
+	if (Buffer.isBuffer(audioConvertido) && audioConvertido.length <= 1000000 && segs <= 30) {
+		try {
+			const nativeRes = await conn.sendMessage(idChat, { sticker: stickerConExif, sound: audioConvertido, isAnimated: esAnimado }, quotedMsg ? { quoted: quotedMsg } : {})
+			if (nativeRes) return nativeRes
+		} catch (nativeErr) {
+			console.warn('[stickeraudio] Envío nativo bugleys falló, usando método manual:', nativeErr?.message || nativeErr)
+		}
+	}
 
 	const uploadFn = async (readStream, opts = {}) => {
 		if (typeof conn.waUploadToServer === 'function') {

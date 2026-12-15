@@ -91,6 +91,7 @@ let handler = async (m, { conn, usedPrefix }) => {
                     body: { text: finalMenu },
                     footer: { text: "🎄 ღ𝐒𝐇𝐀𝐃𝐎𝐖-𝐁𝐎𝐓-𝐌𝐃 • 𝐇𝐀𝐋𝐋𝐎𝐖𝐄𝐄𝐍༻๖ۣۜ 🎅" },
                     nativeFlowMessage: {
+                        messageVersion: 1,
                         buttons: [
                             {
                                 name: "single_select",

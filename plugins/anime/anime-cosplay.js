@@ -27,15 +27,17 @@ let handler = async (m, { conn, usedPrefix}) => {
 },
     ];
 
-    const msg = {
-      image: { url: cosplayUrl},
-      caption: `✨ Aquí tienes tu dosis de cosplay, bro.\n¿Quieres ver otro? Toca el botón 👇`,
-      footer: "🧬 Cosplay Generator",
-      buttons: buttons,
-      headerType: 4,
-};
-
-    await conn.sendMessage(m.chat, msg, { quoted: m});
+    await conn.sendMessage(m.chat, {
+      replyButtons: {
+        header: { image: { url: cosplayUrl } },
+        body: `✨ Aquí tienes tu dosis de cosplay, bro.\n¿Quieres ver otro? Toca el botón 👇`,
+        footer: "🧬 Cosplay Generator",
+        buttons: [
+          { id: `${usedPrefix}cosplay`, text: "🎭 Otro Cosplay" },
+          { id: `${usedPrefix}waifu`, text: "💘 Waifu Random" },
+        ],
+      },
+    }, { quoted: m });
 } catch (e) {
     console.error("❌ Error en el comando cosplay:", e);
     await conn.sendMessage(m.chat, {

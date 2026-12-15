@@ -102,6 +102,7 @@ let handler = async (m, { conn, usedPrefix }) => {
               videoMessage: media.videoMessage
             } : undefined,
             nativeFlowMessage: {
+              messageVersion: 1,
               buttons: [
                 {
                   name: "cta_url",

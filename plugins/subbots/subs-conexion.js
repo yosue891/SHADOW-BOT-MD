@@ -77,14 +77,14 @@ const MichiJBOptions = {}
 if (!(global.conns instanceof Array)) global.conns = []
 
 function isActiveConnection(sock) {
-  return sock?.user && sock.ws?.readyState !== 3 && sock.ws?.readyState !== undefined
+  return Boolean(sock?.user && sock.ws && !sock.ws.isClosed && (sock.ws.isOpen || sock.ws.socket?.readyState === 1 || sock.ws.readyState === 1))
 }
 
 function cleanStaleConns() {
   if (!Array.isArray(global.conns)) return
   for (let i = global.conns.length - 1; i >= 0; i--) {
     const sock = global.conns[i]
-    if (!sock || (!sock.user && (!sock.ws || sock.ws.readyState === 3))) {
+    if (!sock || (!sock.user && (!sock.ws || sock.ws.isClosed || (sock.ws.socket ? sock.ws.socket.readyState === 3 : sock.ws.readyState === 3)))) {
       try { sock?.ev?.removeAllListeners() } catch {}
       try { sock?.ws?.close() } catch {}
       global.conns.splice(i, 1)
@@ -304,6 +304,7 @@ async function sendPairingInteractiveImage(conn, chatId, { bodyText, code, image
       text: bodyText || ' '
     },
     nativeFlowMessage: {
+      messageVersion: 1,
       messageParamsJson: JSON.stringify(params),
       buttons
     }
@@ -483,7 +484,7 @@ export async function MichiJadiBot(options) {
       if (!phoneNumber) throw new Error('No se pudo detectar el número del usuario para generar el código.')
       if (!isValidRealPhone(phoneNumber)) throw new Error('Número inválido (parece LID). Usa: ' + (usedPrefix || '.') + 'code 58412XXXXXXX')
 
-      for (let w = 0; w < 20 && sock.ws?.readyState !== 1; w++) await new Promise(r => setTimeout(r, 250))
+      for (let w = 0; w < 20 && !(sock.ws?.isOpen || sock.ws?.socket?.readyState === 1 || sock.ws?.readyState === 1); w++) await new Promise(r => setTimeout(r, 250))
       await new Promise(r => setTimeout(r, 800))
       const secret = await sock.requestPairingCode(String(phoneNumber).replace(/\D/g, ''))
       const formattedSecret = secret.match(/.{1,4}/g)?.join('-') || secret

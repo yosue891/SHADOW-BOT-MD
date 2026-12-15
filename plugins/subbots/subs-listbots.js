@@ -322,6 +322,7 @@ const handler = async (m, { conn, usedPrefix = '.' }) => {
             imageMessage
           },
           nativeFlowMessage: {
+            messageVersion: 1,
             buttons
           }
         }

@@ -4,6 +4,7 @@ let handler = async (m, { conn }) => {
     {
       interactiveMessage: {
         nativeFlowMessage: {
+          messageVersion: 1,
           buttons: [
             {
               name: 'payment_info',

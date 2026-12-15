@@ -304,6 +304,7 @@ let handler = async (m, { conn, usedPrefix }) => {
             })
           }),
           nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+            messageVersion: 1,
             buttons
           }),
           contextInfo: {

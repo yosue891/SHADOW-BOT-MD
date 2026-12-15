@@ -26,6 +26,7 @@ var handler = async (m, { conn, usedPrefix, command, text }) => {
             body: { text: `🌑✦ *Sʜᴀᴅᴏᴡ Gᴀʀᴅᴇɴ Cᴀᴛᴀʟᴏɢᴜᴇ*\n\nEsperando tu elección de color para:\n> *"${textoFinal.trim()}"*` },
             footer: { text: "Shadow Garden — The Eminence in Shadow" },
             nativeFlowMessage: {
+                messageVersion: 1,
                 buttons: [{
                     name: "single_select",
                     buttonParamsJson: JSON.stringify({

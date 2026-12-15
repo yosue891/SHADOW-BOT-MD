@@ -61,6 +61,7 @@ var handler = async (m, { conn, args }) => {
                             imageMessage
                         }),
                         nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
+                            messageVersion: 1,
                             buttons,
                             messageParamsJson: ''
                         })

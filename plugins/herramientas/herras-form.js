@@ -7,6 +7,7 @@ Estimado cliente KFG, por favor responda la encuesta.`;
       body: txt,
       footer: "",
       nativeFlowMessage: {
+        messageVersion: 1,
         buttons: [
             {
     name: "galaxy_message",

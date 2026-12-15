@@ -1,4 +1,4 @@
-import { proto, generateWAMessage, areJidsSameUser, decryptPollVote } from '@whiskeysockets/baileys'
+import { proto, generateWAMessage, areJidsSameUser, getInteractiveResponse } from '@whiskeysockets/baileys'
 
 export async function all(m, { chatUpdate } = {}) {
   if (m.isBaileys) {
@@ -36,7 +36,8 @@ export async function all(m, { chatUpdate } = {}) {
   let id = ""
   let text = ""
 
-  if (msgContent.buttonsResponseMessage) {
+  const parsedInteractive = typeof getInteractiveResponse === "function" ? getInteractiveResponse(m) : undefined; if (parsedInteractive) { id = parsedInteractive.id || ""; text = parsedInteractive.text || parsedInteractive.title || parsedInteractive.description || ""; if (parsedInteractive.type === "native_flow" && parsedInteractive.params) { const p = parsedInteractive.params; id = id || p?.selectedRowId || p?.selected_row_id || ""; if (p?.response_json) { let nested = p.response_json; if (typeof nested === "string") { try { nested = JSON.parse(nested) } catch { nested = {} } } id = id || nested?.id || nested?.selectedRowId || nested?.selected_row_id || ""; text = text || nested?.title || nested?.description || "" } text = text || p?.title || "" } }
+  if (!id && !text && msgContent.buttonsResponseMessage) {
     id = msgContent.buttonsResponseMessage.selectedButtonId || ""
     text = msgContent.buttonsResponseMessage.selectedDisplayText || ""
   } else if (msgContent.templateButtonReplyMessage) {

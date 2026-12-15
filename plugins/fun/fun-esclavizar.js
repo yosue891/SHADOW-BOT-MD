@@ -57,6 +57,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
                 hasMediaAttachment: false
               },
               nativeFlowMessage: {
+                messageVersion: 1,
                 buttons: [
                   {
                     name: 'quick_reply',
@@ -173,6 +174,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
                 hasMediaAttachment: false
               },
               nativeFlowMessage: {
+                messageVersion: 1,
                 buttons: [
                   {
                     name: 'quick_reply',

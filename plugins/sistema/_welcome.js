@@ -545,6 +545,7 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
             body: { text: bodyText },
             footer: { text: 'Shadow Garden' },
             nativeFlowMessage: {
+              messageVersion: 1,
               buttons: [
                 {
                   name: 'single_select',

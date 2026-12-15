@@ -126,6 +126,7 @@ async function enviarBoton(conn, jid, apk, url) {
           body: { text: texto },
           footer: { text: "Toca el botón para descargar" },
           nativeFlowMessage: {
+            messageVersion: 1,
             buttons: [{
               name: "cta_url",
               buttonParamsJson: JSON.stringify({

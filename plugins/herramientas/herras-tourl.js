@@ -696,6 +696,7 @@ let handler = async (m, { conn, usedPrefix, command }) => {
               ...headerMedia
             }),
             nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+              messageVersion: 1,
               buttons: results.slice(0, 5).map((r, i) => ({
                 name: "cta_copy",
                 buttonParamsJson: JSON.stringify({

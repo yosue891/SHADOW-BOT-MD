@@ -112,7 +112,7 @@ let handler = async (m, { conn }) => {
             subtitle: "",
             hasMediaAttachment: false
           },
-          nativeFlowMessage: { buttons }
+          nativeFlowMessage: { messageVersion: 1, buttons }
         })
       }
     }

@@ -10,12 +10,13 @@ let handler = async function (m, { conn, text, usedPrefix, command }) {
 
   if (user.registered) {
     return conn.sendMessage(m.chat, {
-      text: `『🎄』 Ya has sellado tu pacto sombrío en Navidad, ${name2}-kun...\n\n¿Deseas anular tu registro?\nUsa *${usedPrefix}unreg* para anularlo.`,
-      buttons: [
-        { buttonId: `${usedPrefix}menu`, buttonText: { displayText: '🎄 Volver al Menú 🎅' }, type: 1 },
-        { buttonId: `${usedPrefix}unreg`, buttonText: { displayText: '❄️ Anular Registro 🎁' }, type: 1 }
-      ],
-      headerType: 1
+      replyButtons: {
+        body: `『🎄』 Ya has sellado tu pacto sombrío en Navidad, ${name2}-kun...\n\n¿Deseas anular tu registro?\nUsa *${usedPrefix}unreg* para anularlo.`,
+        buttons: [
+          { id: `${usedPrefix}menu`, text: '🎄 Volver al Menú 🎅' },
+          { id: `${usedPrefix}unreg`, text: '❄️ Anular Registro 🎁' }
+        ]
+      }
     }, { quoted: m })
   }
 
@@ -59,13 +60,14 @@ let handler = async function (m, { conn, text, usedPrefix, command }) {
   await m.react('🎄')
 
   await conn.sendMessage(m.chat, {
-    image: { url: pp },
-    caption: certificadoPacto,
-    buttons: [
-      { buttonId: `${usedPrefix}menu`, buttonText: { displayText: '🎄 Menú Navideño 🎅' }, type: 1 },
-      { buttonId: `${usedPrefix}profile ${m.sender}`, buttonText: { displayText: '👤 Perfil de Usuario ❄️' }, type: 1 }
-    ],
-    headerType: 4
+    replyButtons: {
+      header: { image: { url: pp } },
+      body: certificadoPacto,
+      buttons: [
+        { id: `${usedPrefix}menu`, text: '🎄 Menú Navideño 🎅' },
+        { id: `${usedPrefix}profile ${m.sender}`, text: '👤 Perfil de Usuario ❄️' }
+      ]
+    }
   }, { quoted: m })
 
   await conn.sendMessage(m.chat, {

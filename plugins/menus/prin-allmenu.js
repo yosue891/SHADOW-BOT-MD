@@ -184,6 +184,7 @@ ${readMore}
                   videoMessage: media.videoMessage
                 }),
                 nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+                  messageVersion: 1,
                   buttons: [
                     {
                       name: 'cta_url',

@@ -249,7 +249,7 @@ console.log(chalk.cyanBright(`\n📱 Solicitando código de vinculación para +$
 for (let attempt = 0; attempt < 30; attempt++) {
 try {
  if (state.creds.registered || global.conn?.user?.id || global._pairingCodeIssued) return
-for (let w = 0; w < 20 && global.conn?.ws?.readyState !== 1; w++) await delay(250)
+for (let w = 0; w < 20 && !(global.conn?.ws?.isOpen || global.conn?.ws?.socket?.readyState === 1 || global.conn?.ws?.readyState === 1); w++) await delay(250)
 let codeBot = await global.conn.requestPairingCode(String(global._pairingNumber).replace(/\D/g, ''))
 codeBot = codeBot?.match(/.{1,4}/g)?.join("-") || codeBot
 global._pairingCodeIssued = true
@@ -716,7 +716,7 @@ async function autoReconnectSubBots() {
         if (existsSync(join(botPath, 'creds.json'))) targets.add(path.resolve(botPath))
       }
     }
-    const activePaths = new Set((global.conns || []).filter(s => s?.ws?.readyState === 1).map(s => s._sessionPath).filter(Boolean))
+    const activePaths = new Set((global.conns || []).filter(s => s?.ws?.isOpen || s?.ws?.socket?.readyState === 1 || s?.ws?.readyState === 1).map(s => s._sessionPath).filter(Boolean))
     for (const botPath of targets) {
       if (activePaths.has(botPath)) continue
       MichiJadiBot({ pathMichiJadiBot: botPath, m: null, conn: global.conn, args: [], usedPrefix: '/', command: 'serbot', fromCommand: false }).catch(e => console.error('[SUB-BOT] Error reconectando:', e?.message || e))
@@ -951,7 +951,7 @@ setInterval(() => {
       global.conns.splice(i, 1)
       continue
     }
-    const dead = !sock.ws || sock.ws.readyState === 3
+    const dead = !sock.ws || sock.ws.isClosed || (sock.ws.socket ? sock.ws.socket.readyState === 3 : sock.ws.readyState === 3)
     if (dead && !sock._reconnectPending) {
       if (sock._reconnect && sock.authState?.creds?.registered) {
         sock._reconnect().catch(() => {})
@@ -967,7 +967,7 @@ let healthCheckFailures = 0
 setInterval(async () => {
     try {
         if (global.conn?.user?.id) {
-            const state = global.conn.ws?.readyState
+            const state = global.conn.ws?.socket?.readyState ?? global.conn.ws?.readyState ?? (global.conn.ws?.isOpen ? 1 : global.conn.ws?.isClosed ? 3 : global.conn.ws?.isClosing ? 2 : 0)
             if (!global.conn.ws || state === 3 || state === 2) {
                 healthCheckFailures++
                 if (healthCheckFailures >= 5) {

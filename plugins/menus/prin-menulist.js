@@ -145,6 +145,7 @@ Bienvenido a *${meName || 'Shadow-BOT-MD'}*, donde el Shadow Garden despierta ba
       body: { text: '' },
       footer: { text: menu },
       nativeFlowMessage: {
+        messageVersion: 1,
         buttons: [
           { name: 'single_select', buttonParamsJson: '{"has_multiple_buttons":true}' },
           { name: 'call_permission_request', buttonParamsJson: '{"has_multiple_buttons":true}' },

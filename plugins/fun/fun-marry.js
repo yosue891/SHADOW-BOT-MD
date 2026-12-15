@@ -97,6 +97,7 @@ async function sendVideoButtons(conn, m, { video, text, footer, buttons, mention
           }),
           contextInfo: { mentionedJid: mentions },
           nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+            messageVersion: 1,
             buttons: buttons.map(([label, id]) => ({
               name: 'quick_reply',
               buttonParamsJson: JSON.stringify({ display_text: label, id })
