@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { WAMessageStubType } from '@whiskeysockets/baileys'
+import { WAMessageStubType, generateWAMessageFromContent, prepareWAMessageMedia } from '@whiskeysockets/baileys'
 import { renderWelcomeCard, renderGoodbyeCard, sanitizeCanvasName } from '../../lib/welcome-card.js'
 import { limpiaNombre, nombreFeo, rememberName, nombreCacheado } from '../../lib/nombres.js'
 
@@ -15,6 +15,7 @@ const LOCAL_WELCOME_AUDIO = path.join(__dirname, '..', '..', 'lib', 'welcome.m4a
 const LOCAL_GOODBYE_AUDIO = path.join(__dirname, '..', '..', 'lib', 'goodbye.m4a')
 const AUDIO_WELCOME = 'https://u.pone.rs/cznldzjp.mp3'
 const AUDIO_GOODBYE = 'https://u.pone.rs/yehaores.mp3'
+const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbArz9fAO7RGy2915k3O'
 
 const recentWelcomeEvents = global.__recentWelcomeEvents || (global.__recentWelcomeEvents = new Map())
 
@@ -520,67 +521,92 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
     }
 
     const sendWelcomeMessage = async ({ imageSource, caption, mentions, isAddAction }) => {
-      let sent = false
       const mediaImg = Buffer.isBuffer(imageSource)
         ? imageSource
-        : (imageSource?.url ? { url: imageSource.url } : (fs.existsSync(LOCAL_BG) ? fs.readFileSync(LOCAL_BG) : { url: BACKGROUND }))
+        : (fs.existsSync(LOCAL_BG) ? fs.readFileSync(LOCAL_BG) : null)
+      const pref = (Array.isArray(global.prefix) ? global.prefix[0] : global.prefix) || '.'
+      const bodyText = isAddAction
+        ? 'Bienvenido/a nuevo usuario al reino de las sombras'
+        : 'Hasta pronto del reino de las sombras'
+      const canal = global.channelRD?.url || CHANNEL_URL
+      const sections = [{
+        title: 'Sugerencia',
+        rows: [{
+          header: '✨ Menú',
+          title: `${pref}menu`,
+          description: 'Ver comandos del bot',
+          id: `${pref}menu`
+        }]
+      }]
 
       try {
-        await conn.sendMessage(
-          m.chat,
-          {
-            product: {
-              productImage: mediaImg,
-              productId: isAddAction ? 'welcome-001' : 'goodbye-001',
-              title: isAddAction ? '⚔️ BIENVENIDO A SHADOW GARDEN ⚔️' : '🥀 DESPEDIDA DE SHADOW GARDEN 🥀',
-              description: isAddAction ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el grupo navideño',
-              currencyCode: 'USD',
-              priceAmount1000: '0',
-              retailerId: '1677',
-              url: 'https://github.com/yosue891/SHADOW-BOT-MD',
-              productImageCount: 1
-            },
-            businessOwnerJid: ownerJid,
-            body: caption,
-            caption,
-            mentions,
-            contextInfo
-          },
-          { quoted: fkontak }
-        )
-        sent = true
-      } catch (errProd) {
-        console.warn('[WELCOME] Falló formato producto catálogo, intentando imagen estándar:', errProd?.message || errProd)
-      }
-
-      if (!sent) {
-        try {
-          await conn.sendMessage(
-            m.chat,
-            {
-              image: mediaImg,
-              caption,
-              mentions,
-              contextInfo
-            },
-            { quoted: fkontak }
+        let imgMsg = null
+        if (mediaImg) {
+          const media = await prepareWAMessageMedia(
+            { image: mediaImg },
+            { upload: conn.waUploadToServer }
           )
-          sent = true
-        } catch (imgErr) {
-          console.warn('[WELCOME] Falló el envío de imagen, enviando texto:', imgErr?.message || imgErr)
+          imgMsg = media?.imageMessage
         }
+        const content = {
+          interactiveMessage: {
+            header: {
+              title: isAddAction ? 'Reino de las Sombras' : 'Despedida',
+              subtitle: 'Shadow Garden',
+              hasMediaAttachment: Boolean(imgMsg),
+              ...(imgMsg ? { imageMessage: imgMsg } : {})
+            },
+            body: { text: bodyText },
+            footer: { text: '🎄 Shadow-BOT-MD • Navidad' },
+            nativeFlowMessage: {
+              buttons: [
+                {
+                  name: 'single_select',
+                  buttonParamsJson: JSON.stringify({
+                    title: '⁤',
+                    sections,
+                    icon: 'DEFAULT'
+                  })
+                },
+                {
+                  name: 'cta_url',
+                  buttonParamsJson: JSON.stringify({
+                    display_text: 'Canal',
+                    url: canal,
+                    merchant_url: canal,
+                    icon: 'PROMOTION'
+                  })
+                },
+                {
+                  name: 'quick_reply',
+                  buttonParamsJson: JSON.stringify({
+                    display_text: `${pref}menu`,
+                    id: `${pref}menu`,
+                    icon: 'DOCUMENT'
+                  })
+                }
+              ]
+            },
+            contextInfo: {
+              mentionedJid: mentions || [userId]
+            }
+          }
+        }
+        const msg = generateWAMessageFromContent(m.chat, content, { userJid: conn.user?.id })
+        await conn.relayMessage(m.chat, msg.message, { messageId: msg.key.id })
+        return
+      } catch (e) {
+        console.warn('[WELCOME] Falló interactive, imagen simple:', e?.message || e)
       }
 
-      if (!sent) {
-        await conn.sendMessage(
-          m.chat,
-          {
-            text: caption,
-            mentions,
-            contextInfo
-          },
-          { quoted: fkontak }
-        )
+      try {
+        await conn.sendMessage(m.chat, {
+          image: mediaImg || { url: BACKGROUND },
+          caption: bodyText,
+          mentions: mentions || [userId]
+        })
+      } catch {
+        await conn.sendMessage(m.chat, { text: bodyText, mentions: mentions || [userId] })
       }
     }
 
