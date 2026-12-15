@@ -495,36 +495,22 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
       : (Buffer.isBuffer(global.catalogo) ? global.catalogo : null)
 
     const fkontak = {
-      key: {
-        participants: '0@s.whatsapp.net',
-        remoteJid: 'status@broadcast',
-        fromMe: false,
-        id: 'ShadowGardenCatalog'
-      },
+      key: { participants: '0@s.whatsapp.net', fromMe: false, id: 'Halo' },
       message: {
-        productMessage: {
-          product: {
-            productImage: thumb ? {
-              mimetype: 'image/jpeg',
-              jpegThumbnail: thumb
-            } : undefined,
-            title: isAdd ? '⚔️ BIENVENIDO A SHADOW GARDEN ⚔️' : '🥀 DESPEDIDA DE SHADOW GARDEN 🥀',
-            description: isAdd ? 'Recluta de la Orden de las Sombras' : 'Una sombra ha abandonado el grupo navideño',
-            currencyCode: 'USD',
-            priceAmount1000: '0',
-            retailerId: 'ShadowGarden',
-            productImageCount: 1
-          },
-          businessOwnerJid: ownerJid
+        locationMessage: {
+          name: isAdd ? 'Bienvenido al Reino de las Sombras 🎄' : 'Despedida del Reino de las Sombras 🥀',
+          jpegThumbnail: thumb || Buffer.alloc(0),
+          vcard:
+            'BEGIN:VCARD\nVERSION:3.0\nN:;Shadow;;;\nFN:Shadow\nORG:Eminence in Shadow\nTITLE:\nitem1.TEL;waid=19709001746:+1 (970) 900-1746\nitem1.X-ABLabel:Shadow\nX-WA-BIZ-DESCRIPTION:Reino de las Sombras\nX-WA-BIZ-NAME:Shadow\nEND:VCARD'
         }
-      }
+      },
+      participant: '0@s.whatsapp.net'
     }
 
     const sendWelcomeMessage = async ({ imageSource, caption, mentions, isAddAction }) => {
       const mediaImg = Buffer.isBuffer(imageSource)
         ? imageSource
         : (fs.existsSync(LOCAL_BG) ? fs.readFileSync(LOCAL_BG) : null)
-      const pref = (Array.isArray(global.prefix) ? global.prefix[0] : global.prefix) || '.'
       const bodyText = isAddAction
         ? 'Bienvenido/a nuevo usuario al reino de las sombras'
         : 'Hasta pronto del reino de las sombras'
@@ -533,9 +519,9 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
         title: 'Sugerencia',
         rows: [{
           header: '✨ Menú',
-          title: `${pref}menu`,
+          title: '.menu',
           description: 'Ver comandos del bot',
-          id: `${pref}menu`
+          id: '.menu'
         }]
       }]
 
@@ -580,8 +566,8 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
                 {
                   name: 'quick_reply',
                   buttonParamsJson: JSON.stringify({
-                    display_text: `${pref}menu`,
-                    id: `${pref}menu`,
+                    display_text: '.menu',
+                    id: '.menu',
                     icon: 'DOCUMENT'
                   })
                 }
@@ -592,7 +578,7 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
             }
           }
         }
-        const msg = generateWAMessageFromContent(m.chat, content, { userJid: conn.user?.id })
+        const msg = generateWAMessageFromContent(m.chat, content, { userJid: conn.user?.id, quoted: fkontak })
         await conn.relayMessage(m.chat, msg.message, { messageId: msg.key.id })
         return
       } catch (e) {
