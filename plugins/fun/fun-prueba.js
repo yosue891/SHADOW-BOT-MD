@@ -1,39 +1,31 @@
-import { renderReinoSombrasVideo } from '../../lib/reino-sombras.js'
-
-async function getAvatarBuffer(conn, jid) {
-  try {
-    const url = await conn.profilePictureUrl(jid, 'image')
-    if (!url) return null
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
-    if (!res.ok) return null
-    return Buffer.from(await res.arrayBuffer())
-  } catch {
-    return null
-  }
-}
+import { renderWelcomeCard } from '../../lib/welcome-card.js'
 
 let handler = async (m, { conn, usedPrefix, command }) => {
   try {
     await m.react('🌑')
-    await conn.sendPresenceUpdate('composing', m.chat).catch(() => {})
-
-    const avatarBuffer = await getAvatarBuffer(conn, m.sender)
-    const video = await renderReinoSombrasVideo({ avatarBuffer })
-
-    await conn.sendMessage(m.chat, {
-      video,
-      gifPlayback: true,
-      caption: '🌑 *Bienvenido al Reino de las Sombras*\n✦ La explosión reveló a las sombras.'
-    }, { quoted: m })
-
+    const who = m.sender
+    let profileUrl = null
+    try { profileUrl = await conn.profilePictureUrl(who, 'image') } catch {}
+    let groupUrl = null
+    if (m.isGroup) {
+      try { groupUrl = await conn.profilePictureUrl(m.chat, 'image') } catch {}
+    }
+    const meta = m.isGroup ? await conn.groupMetadata(m.chat).catch(() => ({})) : {}
+    const buf = await renderWelcomeCard({
+      groupUrl,
+      artUrl: 'https://u.pone.rs/glqjtzaj.jpg',
+      backgroundUrl: 'https://u.pone.rs/glqjtzaj.jpg',
+      avatarUrl: profileUrl,
+      title: 'Bienvenido',
+      username: m.pushName || who.split('@')[0],
+      groupName: meta?.subject || 'Shadow Garden',
+      footerLine: `#${meta?.participants?.length || 1}`
+    })
+    await conn.sendMessage(m.chat, { image: buf, caption: '🌑 *Bienvenido al Reino de las Sombras*' }, { quoted: m })
     await m.react('✔️')
   } catch (e) {
     await m.react('✖️')
-    await conn.reply(
-      m.chat,
-      `⚠︎ No se pudo crear el vídeo de *${usedPrefix + command}*.\n> ${e?.message || e}`,
-      m
-    )
+    await conn.reply(m.chat, `⚠︎ No se pudo crear la tarjeta de *${usedPrefix + command}*.\n> ${e?.message || e}`, m)
   }
 }
 

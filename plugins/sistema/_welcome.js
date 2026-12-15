@@ -171,6 +171,11 @@ export async function generarBienvenida({ conn, userId, groupMetadata, chat, dis
     profileUrl = fs.existsSync(LOCAL_AVATAR) ? LOCAL_AVATAR : null
   }
 
+  let groupUrl = null
+  try {
+    groupUrl = await conn.profilePictureUrl(groupMetadata?.id, 'image')
+  } catch {}
+
   const participantsCount = groupMetadata?.participants?.length || 0
   const groupSize = participantsCount + 1
 
@@ -178,6 +183,8 @@ export async function generarBienvenida({ conn, userId, groupMetadata, chat, dis
   try {
     imageSource = await renderWelcomeCard({
       backgroundUrl: BACKGROUND,
+      groupUrl,
+      artUrl: BACKGROUND,
       avatarUrl: profileUrl,
       title: 'Bienvenido',
       username,
@@ -238,6 +245,11 @@ export async function generarDespedida({ conn, userId, groupMetadata, chat, disp
     profileUrl = fs.existsSync(LOCAL_AVATAR) ? LOCAL_AVATAR : null
   }
 
+  let groupUrl = null
+  try {
+    groupUrl = await conn.profilePictureUrl(groupMetadata?.id, 'image')
+  } catch {}
+
   const participantsCount = groupMetadata?.participants?.length || 1
   const groupSize = Math.max(participantsCount - 1, 0)
 
@@ -245,6 +257,8 @@ export async function generarDespedida({ conn, userId, groupMetadata, chat, disp
   try {
     imageSource = await renderGoodbyeCard({
       backgroundUrl: BACKGROUND,
+      groupUrl,
+      artUrl: BACKGROUND,
       avatarUrl: profileUrl,
       title: 'Adiós',
       username,

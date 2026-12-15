@@ -43,6 +43,10 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     const groupName = groupMetadata?.subject || 'Shadow Garden'
     const groupParticipants = groupMetadata?.participants ? groupMetadata.participants.length : 1
     const groupSize = `${groupParticipants}`
+    let groupUrl = null
+    if (m.isGroup) {
+      try { groupUrl = await conn.profilePictureUrl(m.chat, 'image') } catch {}
+    }
 
     const opts = parseArgs(text || '')
 
@@ -51,6 +55,8 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
       if (isGoodbye) {
         imageBuffer = await renderGoodbyeCard({
           backgroundUrl: opts.bg || DEFAULT_BG,
+          groupUrl,
+          artUrl: opts.bg || DEFAULT_BG,
           avatarUrl: profileUrl,
           title: opts.texto1 || 'Adiós',
           username: `@${targetNumber}`,
@@ -60,6 +66,8 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
       } else {
         imageBuffer = await renderWelcomeCard({
           backgroundUrl: opts.bg || DEFAULT_BG,
+          groupUrl,
+          artUrl: opts.bg || DEFAULT_BG,
           avatarUrl: profileUrl,
           title: opts.texto1 || 'Bienvenido',
           eyebrow: opts.marca || 'S H A D O W  G A R D E N',
