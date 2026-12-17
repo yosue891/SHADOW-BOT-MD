@@ -5,6 +5,7 @@ import { rememberName, nombreFeo } from "../lib/nombres.js";
 import { mejorComando, enviarDidYouMean } from "../lib/didyoumean.js";
 import { setBotLang, getBotLang } from "../lib/i18n.js";
 import { getGroup, invalidateGroup } from "../lib/group-cache.js";
+import { isSubBotEnabledInGroup, isCommandDisabledForSubBot, getSubBotConfig } from "../lib/subbot-control.js";
 import { fileURLToPath } from "url";
 import path, { join } from "path";
 import fs from "fs";
@@ -488,14 +489,20 @@ export async function handler(chatUpdate) {
         prefixCache.set(senderNumber, global.prefix);
         const configPath = path.join('./Sessions/SubBot', senderNumber, 'config.json');
         try {
+            let customPrefixStr = "";
             if (fs.existsSync(configPath)) {
                 const config = JSON.parse(fs.readFileSync(configPath));
-                if (config.prefix) {
-                    prefixRegex = config.prefix === 'multi'
-                        ? /^[#$@*&?,;:+×!_\-.]/
-                        : new RegExp(`^(${[...config.prefix].map(c => c.replace(/([.*+?^${}()|[\]\\])/g, '\\$1')).join('|')})`);
-                    prefixCache.set(senderNumber, prefixRegex);
-                }
+                if (config.prefix) customPrefixStr = config.prefix;
+            }
+            if (!customPrefixStr) {
+                const dbPrefix = getSubBotConfig(senderNumber)?.profile?.prefix;
+                if (dbPrefix) customPrefixStr = dbPrefix;
+            }
+            if (customPrefixStr) {
+                prefixRegex = customPrefixStr === 'multi'
+                    ? /^[#$@*&?,;:+×!_\-.]/
+                    : new RegExp(`^(${[...customPrefixStr].map(c => c.replace(/([.*+?^${}()|[\]\\])/g, '\\$1')).join('|')})`);
+                prefixCache.set(senderNumber, prefixRegex);
             }
         } catch (e) {
             console.error('🍁 Error cargando prefijo del subbot:', e);
@@ -613,6 +620,15 @@ export async function handler(chatUpdate) {
     if (!m.fromMe && !isMods && settings.gponly && !m.chat.endsWith("g.us") && !/code|p|ping|qr|estado|status|infobot|botinfo|report|reportar|invite|join|logout|suggest|help|menu/gim.test(m.text)) return;
     if (opts["swonly"] && m.chat !== "status@broadcast") return;
     if (m.isBaileys && !themeMsg) return;
+
+    const mainBotNum = extractDigits(global.conn?.user?.jid || global.conn?.user?.id || "");
+    const isSubBotInstance = Boolean(
+        senderNumber && (
+            (Array.isArray(global.conns) && global.conns.includes(this)) ||
+            (global.conn && this !== global.conn && senderNumber !== mainBotNum)
+        )
+    );
+    if (isSubBotInstance && m.isGroup && !isSubBotEnabledInGroup(senderNumber, m.chat)) return;
 
     if (chat.primaryBot && !isCurrentBotPrimary(chat.primaryBot, this)) {
         const primaryConn = findPrimaryBotSocket(chat.primaryBot);
@@ -739,6 +755,15 @@ export async function handler(chatUpdate) {
         if (!opts["restrict"] && plugin.tags?.includes("admin")) continue;
 
         global.comando = command;
+
+        if (isSubBotInstance && isCommandDisabledForSubBot(senderNumber, { pluginName: name, command, plugin })) {
+            const subCfg = getSubBotConfig(senderNumber);
+            if (!subCfg.silentDisabledCommand) {
+                await this.reply(m.chat, `> 🔒 El comando *${usedPrefix}${command}* está desactivado en este Sub-Bot.`, m).catch(() => {});
+            }
+            comandoEjecutado = true;
+            break;
+        }
 
         if (chat.isBanned && !isMods && name !== "group-banchat.js") {
             if (!chat.primaryBot || isCurrentBotPrimary(chat.primaryBot, this)) {

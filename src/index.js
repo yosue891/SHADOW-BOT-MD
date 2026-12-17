@@ -9,6 +9,7 @@ import fs, { readdirSync, existsSync, mkdirSync, readFileSync, rmSync, watch } f
 import yargs from 'yargs'
 import { spawn } from 'child_process'
 import { MichiJadiBot } from '../plugins/subbots/subs-conexion.js'
+import { startWebApi, stopWebApi } from '../lib/web-api.js'
 import chalk from 'chalk'
 import os from 'os'
 import boxen from 'boxen'
@@ -338,6 +339,7 @@ finally { writingDatabase = false }
 }, 30 * 1000)
 
 const flushAndClose = () => {
+try { stopWebApi() } catch {}
 try { if (global.db?.data) global.db.write() } catch {}
 closeAllSqlite()
 }
@@ -877,6 +879,7 @@ walk(dir)
 }
 watchPlugins()
 await global.reloadHandler()
+startWebApi().catch((err) => console.error('[WEB-API] Error al iniciar:', err))
 let handlerWatchTimer
 try {
 watch(join(__dirname, 'handler.js'), () => {

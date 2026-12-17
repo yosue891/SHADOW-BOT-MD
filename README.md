@@ -80,6 +80,20 @@ node src/index.js --code
 
 ---
 
+### Panel Web de Sub-Bots (`Web-shadow`)
+
+El bot incluye una API HTTP integrada (`lib/web-api.js`) que se conecta con el panel [`Web-shadow`](https://github.com/yosue891/Web-shadow) para:
+
+- Registro e inicio de sesión de usuarios con número de teléfono (contraseña + OTP opcional por WhatsApp)
+- Vinculación de Sub-Bots mediante código de 8 dígitos o código QR
+- Activar o desactivar comandos, alias y categorías completas por Sub-Bot
+- Activar o desactivar cada Sub-Bot de forma independiente en los grupos deseados (modo lista negra o solo grupos permitidos)
+- Configurar nombre, prefijo, banner y ajustes del Sub-Bot (`self`, `gponly`, `antiPrivate`, `antiSpam`, `autoread`, `restrict`)
+
+Copia `.env.example` a `.env` y define `WEB_API_KEY` (y opcionalmente `WEB_API_PORT`, por defecto `3001`, y `OWNER_SETUP_CODE`). Si colocas el build de `Web-shadow` en `../Web-shadow/dist` o `./web/dist` (o configuras `WEB_PANEL_DIR`), el bot servirá el panel directamente en el mismo puerto.
+
+---
+
 ### Aviso
 
 Este software es un proyecto independiente y no está afiliado ni respaldado por WhatsApp LLC. El uso del servicio es responsabilidad exclusiva del operador.

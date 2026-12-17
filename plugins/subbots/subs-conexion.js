@@ -76,7 +76,7 @@ async function loadHandlerModule(cacheBust = false) {
 const MichiJBOptions = {}
 if (!(global.conns instanceof Array)) global.conns = []
 
-function isActiveConnection(sock) {
+export function isActiveConnection(sock) {
   return Boolean(sock?.user && sock.ws && !sock.ws.isClosed && (sock.ws.isOpen || sock.ws.socket?.readyState === 1 || sock.ws.readyState === 1))
 }
 
@@ -345,8 +345,9 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
   }
 
   cleanStaleConns()
+  const maxSubBots = Number(process.env.MAX_SUBBOTS || global.maxSubBots || 20)
   const socklimit = global.conns.filter(isActiveConnection).length
-  if (socklimit >= 10) return m.reply('ꕥ No se han encontrado espacios para *Sockets* disponibles.')
+  if (socklimit >= maxSubBots) return m.reply(`ꕥ No se han encontrado espacios para *Sockets* disponibles (${socklimit}/${maxSubBots}).`)
 
   const mentionedJid = m.mentionedJid || []
   const who = mentionedJid[0] || m.sender
@@ -385,8 +386,11 @@ handler.command = ['qr', 'code']
 export default handler
 
 export async function MichiJadiBot(options) {
-  let { pathMichiJadiBot, m, conn, args, usedPrefix, command, pairingPhoneNumber } = options
+  let { pathMichiJadiBot, m, conn, args, usedPrefix, command, pairingPhoneNumber, fromWeb = false, callbacks = null } = options
   args = Array.isArray(args) ? args : []
+  let webCancelled = false
+  const startedAt = Date.now()
+  let webPairingRetries = 0
 
   if (command === 'code') {
     command = 'qr'
@@ -408,6 +412,7 @@ export async function MichiJadiBot(options) {
     for (let i = global.conns.length - 1; i >= 0; i--) {
       const existing = global.conns[i]
       if (existing?._sessionPath === resolvedSessionPath) {
+        existing._webCancelled = true
         try { existing.ev.removeAllListeners() } catch {}
         try { existing.end?.(new Error('Replaced')); existing.ws?.close() } catch {}
         global.conns.splice(i, 1)
@@ -415,9 +420,18 @@ export async function MichiJadiBot(options) {
     }
   }
 
-  if (mcode && options.fromCommand) {
+  if (options.fromCommand && (mcode || fromWeb)) {
+    let savedConfigJson = null
+    const cfgFile = path.join(pathMichiJadiBot, 'config.json')
+    try { if (fs.existsSync(cfgFile)) savedConfigJson = fs.readFileSync(cfgFile, 'utf8') } catch {}
     clearSQLiteSession(pathMichiJadiBot)
     try { fs.rmSync(pathMichiJadiBot, { recursive: true, force: true }) } catch {}
+    if (savedConfigJson) {
+      try {
+        fs.mkdirSync(pathMichiJadiBot, { recursive: true })
+        fs.writeFileSync(cfgFile, savedConfigJson)
+      } catch {}
+    }
   }
 
   const pathCreds = path.join(pathMichiJadiBot, 'creds.json')
@@ -428,7 +442,7 @@ export async function MichiJadiBot(options) {
       fs.writeFileSync(pathCreds, JSON.stringify(JSON.parse(Buffer.from(args[0], 'base64').toString('utf-8')), null, '\t'))
     }
   } catch {
-    conn.reply(m.chat, `ꕥ Use correctamente el comando » ${usedPrefix + command}`, m)
+    if (m?.chat && conn?.reply) conn.reply(m.chat, `ꕥ Use correctamente el comando » ${usedPrefix + command}`, m)
     return
   }
 
@@ -496,20 +510,33 @@ export async function MichiJadiBot(options) {
 
 > Toca el botón de abajo para copiar tu código de vinculación.`
 
-      txtCode = await sendPairingInteractiveImage(conn, m.chat, {
-        bodyText,
-        code: secret,
-        imageUrl: BANNER_URL
-      }, m)
+      if (m?.chat && conn?.relayMessage) {
+        txtCode = await sendPairingInteractiveImage(conn, m.chat, {
+          bodyText,
+          code: secret,
+          imageUrl: BANNER_URL
+        }, m)
+        if (txtCode?.key) setTimeout(() => conn.sendMessage(m.chat, { delete: txtCode.key }).catch(() => {}), PAIRING_CODE_TTL_MS)
+      }
+
+      if (typeof callbacks?.onPairingCode === 'function') {
+        callbacks.onPairingCode({
+          code: secret,
+          formatted: formattedSecret,
+          phone: phoneNumber,
+          expiresInMs: 60000
+        })
+      }
 
       console.log(`[PAIRING-CODE] ${phoneNumber}:${secret}`)
-
-      if (txtCode?.key) setTimeout(() => conn.sendMessage(m.chat, { delete: txtCode.key }).catch(() => {}), PAIRING_CODE_TTL_MS)
       return true
     } catch (e) {
       console.error('Error generando pairing code:', e)
       sock.isPairingRequested = false
       pairingSent = false
+      if (typeof callbacks?.onError === 'function') {
+        callbacks.onError(e?.message || 'No fue posible generar el código en este momento.')
+      }
       await m?.reply?.('⚠︎ No fue posible generar el código en este momento. Intenta nuevamente.')
       return false
     }
@@ -526,7 +553,15 @@ export async function MichiJadiBot(options) {
     }
 
     if (qr && !mcode) {
-      if (!m?.chat) return
+      if (typeof callbacks?.onQr === 'function') {
+        try {
+          const dataUrl = await qrcode.toDataURL(qr, { width: 320, margin: 2 })
+          callbacks.onQr({ qr, dataUrl, expiresInMs: QR_TTL_MS })
+        } catch (e) {
+          callbacks.onError?.(e?.message || 'No se pudo generar el código QR.')
+        }
+      }
+      if (!m?.chat || !conn?.sendMessage) return
       txtQR = await conn.sendMessage(m.chat, { image: await qrcode.toBuffer(qr, { scale: 8 }), caption: rtx.trim() }, { quoted: m })
       if (txtQR?.key) setTimeout(() => conn.sendMessage(m.chat, { delete: txtQR.key }).catch(() => {}), QR_TTL_MS)
       return
@@ -534,9 +569,41 @@ export async function MichiJadiBot(options) {
 
     const reason = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode
     if (connection === 'close') {
+      if (webCancelled || sock._webCancelled) {
+        try { sock.ev.removeAllListeners() } catch {}
+        try { sock.ws?.close() } catch {}
+        const idx = global.conns.indexOf(sock)
+        if (idx >= 0) global.conns.splice(idx, 1)
+        return
+      }
       if (this._reconnectPending) return
       this._reconnectPending = true
       try {
+      const elapsed = Date.now() - startedAt
+      if (fromWeb && !state.creds.registered) {
+        if (reason === 405 || reason === 401 || reason === 403 || elapsed >= 120000) {
+          try { sock.ev.removeAllListeners() } catch {}
+          try { sock.ws?.close() } catch {}
+          const idx = global.conns.indexOf(sock)
+          if (idx >= 0) global.conns.splice(idx, 1)
+          clearSQLiteSession(pathMichiJadiBot)
+          callbacks?.onClose?.({ reason, loggedOut: true, expired: elapsed >= 120000 })
+          return
+        }
+        if ([428, 408].includes(reason)) {
+          if (webPairingRetries >= 2) {
+            try { sock.ev.removeAllListeners() } catch {}
+            try { sock.ws?.close() } catch {}
+            const idx = global.conns.indexOf(sock)
+            if (idx >= 0) global.conns.splice(idx, 1)
+            clearSQLiteSession(pathMichiJadiBot)
+            callbacks?.onClose?.({ reason, loggedOut: true, expired: false })
+            return
+          }
+          webPairingRetries += 1
+          pairingSent = false
+        }
+      }
       const subReconnectCount = sock._reconnectCount || 0
       if (subReconnectCount >= 20) {
         console.log(chalk.bold.redBright(`\n┆ Sesión (+${path.basename(pathMichiJadiBot)}) alcanzó máximo de reconexiones. Reintentando limpiar...`))
@@ -571,8 +638,18 @@ export async function MichiJadiBot(options) {
         try { sock.ws?.close() } catch {}
         const idx = global.conns.indexOf(sock)
         if (idx >= 0) global.conns.splice(idx, 1)
+        let savedConfigJson = null
+        const cfgFile = path.join(pathMichiJadiBot, 'config.json')
+        try { if (fs.existsSync(cfgFile)) savedConfigJson = fs.readFileSync(cfgFile, 'utf8') } catch {}
         clearSQLiteSession(pathMichiJadiBot)
         fs.rmSync(pathMichiJadiBot, { recursive: true, force: true })
+        if (savedConfigJson) {
+          try {
+            fs.mkdirSync(pathMichiJadiBot, { recursive: true })
+            fs.writeFileSync(cfgFile, savedConfigJson)
+          } catch {}
+        }
+        callbacks?.onClose?.({ reason, loggedOut: true, expired: false })
         return
       }
 
@@ -589,7 +666,15 @@ export async function MichiJadiBot(options) {
       const userName = sock.authState.creds.me?.name || 'Anónimo'
       console.log(chalk.bold.cyanBright(`\n❒⸺⸺⸺⸺【• SUB-BOT •】⸺⸺⸺⸺❒\n│\n│ ❍ ${userName} (+${path.basename(pathMichiJadiBot)}) conectado exitosamente.\n│\n❒⸺⸺⸺【• CONECTADO •】⸺⸺⸺❒`))
       sock.isInit = true
+      sock.uptime = sock.uptime || Date.now()
       if (!global.conns.includes(sock)) global.conns.push(sock)
+      if (typeof callbacks?.onOpen === 'function') {
+        callbacks.onOpen({
+          jid: userJid,
+          number: extractPhone(userJid) || path.basename(pathMichiJadiBot),
+          name: userName
+        })
+      }
       if (options.fromCommand && m?.chat && conn?.sendMessage) {
         const userSender = m?.sender || userJid
         await conn.sendMessage(m.chat, { text: isSubBotConnected(userSender) ? `> @${userSender.split('@')[0]}, ❐ Has registrado un nuevo _shadow_ *Sub-Bot* 👻` : `> ❀ Has registrado un nuevo *Sub-Bot!* [@${userSender.split('@')[0]}]`, mentions: [userSender] }, { quoted: m }).catch(() => {})
@@ -651,6 +736,18 @@ export async function MichiJadiBot(options) {
   }
 
   await creloadHandler(false)
+  return {
+    getSocket: () => sock,
+    cancel: () => {
+      webCancelled = true
+      if (sock) sock._webCancelled = true
+      try { sock?.ev?.removeAllListeners() } catch {}
+      try { sock?.end?.(new Error('Cancelled')) } catch {}
+      try { sock?.ws?.close() } catch {}
+      const idx = global.conns.indexOf(sock)
+      if (idx >= 0) global.conns.splice(idx, 1)
+    }
+  }
 }
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
